@@ -38,6 +38,29 @@ export function textTexture(text, { bg = '#efe5d5', ink = '#344c3d', size = 34, 
   x.fillText(text, width / 2, height / 2, width - 40);
   const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; return tex;
 }
+// Rótulo con el logotipo oficial (assets/logo.png, expuesto como LOGO_SRC por build.js).
+// Mientras carga la imagen, o si no está disponible, muestra el nombre en texto.
+export function logoTexture({ bg = '#efe5d5', ink = '#63330e', width = 1024, height = 154, pad = .18, fallback = 'THE CAVE' } = {}) {
+  const c = document.createElement('canvas'); c.width = width; c.height = height;
+  const x = c.getContext('2d');
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const paint = img => {
+    x.fillStyle = bg; x.fillRect(0, 0, width, height);
+    if (img && img.width) {
+      const s = Math.min(width * (1 - pad) / img.width, height * (1 - pad * 2) / img.height);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(img, (width - img.width * s) / 2, (height - img.height * s) / 2, img.width * s, img.height * s);
+    } else {
+      x.fillStyle = ink; x.font = `600 ${Math.round(height * .4)}px "Instrument Sans",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(fallback, width / 2, height / 2, width - 40);
+    }
+    tex.needsUpdate = true;
+  };
+  paint(null);
+  const src = typeof LOGO_SRC === 'string' ? LOGO_SRC : '';
+  if (src && typeof Image !== 'undefined') { const img = new Image(); img.onload = () => paint(img); img.src = src; }
+  return tex;
+}
 export function woodMaterial() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const x = c.getContext('2d'); x.fillStyle = '#9a7454'; x.fillRect(0, 0, 256, 256);

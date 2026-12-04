@@ -35,7 +35,7 @@ function drawScreen(sc, mode, kind, t) {
   const label = (txt, col) => { x.fillStyle = col; x.font = '700 15px "Instrument Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, W / 2, H - 18); };
   if (mode === 'off') return;
   if (mode === 'standby') {
-    x.fillStyle = 'rgba(239,229,213,.16)'; x.font = '700 16px "Instrument Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LA CUEVA', W / 2, H / 2);
+    x.fillStyle = 'rgba(239,229,213,.16)'; x.font = '700 16px "Instrument Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('THE CAVE', W / 2, H / 2);
     if (Math.floor(t * 1.2) % 2) { x.fillStyle = '#7fb06a'; x.beginPath(); x.arc(W - 12, H - 12, 3, 0, 7); x.fill(); }
     return;
   }
@@ -96,7 +96,7 @@ function create(canvas, world, callbacks) {
   const camera = studioCamera(1, 1, { x: 0, y: 0, z: 1 }), ray = new T.Raycaster();
   const overlay = document.createElement('div'); overlay.className = 'studio-labels'; canvas.parentElement.append(overlay);
   const caption = document.createElement('div'); caption.className = 'studio-caption';
-  const title = document.createElement('strong'); title.textContent = 'LA CUEVA';
+  const title = document.createElement('strong'); title.textContent = 'THE CAVE';
   const hint = document.createElement('span'); hint.textContent = 'Estudio isométrico · Arrastra para explorar';
   caption.append(title, hint); canvas.parentElement.append(caption);
   canvas.dataset.renderer = 'webgl';

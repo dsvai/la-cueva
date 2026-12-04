@@ -12,7 +12,7 @@
   let gate = null;
   function card(inner) {
     if (!gate) { gate = document.createElement('div'); gate.id = 'lc-gate'; document.body.append(gate); }
-    gate.innerHTML = '<div class="lg-card"><img class="lg-logo" src="/logo.png" alt="La Cueva by Daniel">' + inner + '</div>';
+    gate.innerHTML = '<div class="lg-card"><img class="lg-logo" src="/logo.png" alt="The Cave">' + inner + '</div>';
     return gate.querySelector('.lg-card');
   }
   function closeGate() { if (gate) { gate.remove(); gate = null; } }
@@ -22,12 +22,12 @@
     return r.json();
   }
   function showError(msg) {
-    const c = card('<h1>No se puede abrir La Cueva</h1><p>' + esc(msg) + '</p><button class="lg-btn" type="button">Reintentar</button>');
+    const c = card('<h1>No se puede abrir The Cave</h1><p>' + esc(msg) + '</p><button class="lg-btn" type="button">Reintentar</button>');
     c.querySelector('button').onclick = () => location.reload();
   }
   function showSetup(s) {
     const row = (ok, t, d) => '<li class="' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? '✓ ' : '• ') + esc(t) + '</b><span>' + esc(d) + '</span></li>';
-    card('<h1>Configuración pendiente</h1><p>El servidor de La Cueva está desplegado, pero le faltan estos ajustes en Vercel (Project → Settings → Environment Variables / Storage):</p><ul class="lg-list">' +
+    card('<h1>Configuración pendiente</h1><p>El servidor de The Cave está desplegado, pero le faltan estos ajustes en Vercel (Project → Settings → Environment Variables / Storage):</p><ul class="lg-list">' +
       row(s.db, 'Base de datos', s.db ? 'Conectada.' : 'Añade Neon Postgres desde la pestaña Storage del proyecto (crea DATABASE_URL).') +
       row(s.password, 'Contraseña de acceso', s.password ? 'Configurada.' : 'Crea la variable ADMIN_PASSWORD con al menos 10 caracteres.') +
       row(s.ai, 'IA de los agentes', s.ai ? 'Configurada.' : 'Crea ANTHROPIC_API_KEY u OPENAI_API_KEY (opcional para entrar, necesaria para que respondan).') +
@@ -36,7 +36,7 @@
   }
   function showLogin(note) {
     return new Promise(resolve => {
-      const c = card('<h1>Entrar en La Cueva</h1>' + (note ? '<p>' + esc(note) + '</p>' : '') + '<form class="lg-form"><label>Contraseña<input type="password" name="pw" autocomplete="current-password" required></label><div class="lg-err" role="alert"></div><button class="lg-btn" type="submit">Entrar</button></form>');
+      const c = card('<h1>Entrar en The Cave</h1>' + (note ? '<p>' + esc(note) + '</p>' : '') + '<form class="lg-form"><label>Contraseña<input type="password" name="pw" autocomplete="current-password" required></label><div class="lg-err" role="alert"></div><button class="lg-btn" type="submit">Entrar</button></form>');
       const f = c.querySelector('form'), err = c.querySelector('.lg-err'), inp = f.querySelector('input');
       setTimeout(() => inp.focus(), 50);
       f.onsubmit = async e => {
@@ -135,10 +135,10 @@
   }
   (async () => {
     let s;
-    try { s = await getSession(); } catch (_) { showError('No hay conexión con el servidor de La Cueva.'); return; }
+    try { s = await getSession(); } catch (_) { showError('No hay conexión con el servidor de The Cave.'); return; }
     if (!s.setup.db || !s.setup.password) { showSetup(s.setup); return; }
     if (!s.authenticated) { await showLogin(); try { s = await getSession(); } catch (_) { showError('No hay conexión con el servidor.'); return; } }
-    card('<h1>Abriendo La Cueva…</h1><p>Cargando proyectos, conversaciones y tareas.</p>');
+    card('<h1>Abriendo The Cave…</h1><p>Cargando proyectos, conversaciones y tareas.</p>');
     start(s);
   })();
 })();

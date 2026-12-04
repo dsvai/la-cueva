@@ -243,7 +243,7 @@ const World = (() => {
     const pb = logoImg ? BR.beige : BR.forest;
     g.r(rx - 76, ry - 2, 152, 38, '#2a211b'); g.r(rx - 74, ry, 148, 34, pb); g.r(rx - 74, ry, 148, 1, shade(pb, .2)); g.r(rx - 74, ry + 33, 148, 1, shade(pb, -.2));
     if (logoImg) { try { const s = Math.min(136 / logoImg.width, 28 / logoImg.height); x.imageSmoothingEnabled = true; x.drawImage(logoImg, rx - logoImg.width * s / 2, ry + 17 - logoImg.height * s / 2, logoImg.width * s, logoImg.height * s); x.imageSmoothingEnabled = false; } catch (e) { } }
-    else { x.save(); x.fillStyle = BR.beige; x.font = '700 13px "Pixelify Sans","Courier New",monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LA CUEVA', rx, ry + 17); x.restore(); }
+    else { x.save(); x.fillStyle = BR.beige; x.font = '700 13px "Pixelify Sans","Courier New",monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('THE CAVE', rx, ry + 17); x.restore(); }
     // umbral de la entrada
     g.r(entX * TILE + 2, yBottomWall * TILE + 10, 60, 12, shade(BR.sand, -.35)); g.r(entX * TILE + 4, yBottomWall * TILE + 12, 56, 8, shade(BR.sand, -.1));
     return c;

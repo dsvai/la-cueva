@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { box, sphere, cylinder, group, material, palette as P, textTexture, woodMaterial, mergeStatic } from './primitives.js';
+import { box, sphere, cylinder, group, material, palette as P, textTexture, logoTexture, woodMaterial, mergeStatic } from './primitives.js';
 
 export function buildOffice(scene, world) {
   const root = new T.Group(); scene.add(root);
@@ -32,8 +32,8 @@ export function buildOffice(scene, world) {
     for (const dz of [-1.9, 0, 1.9]) box(root, 1.1, 2, z + dz, .09, 2.6, .05, P.walnut);
     box(root, 1.12, .8, z, .35, .1, 4.2, wood);
   }
-  const brand = new T.MeshBasicMaterial({ map: textTexture('LA CUEVA', { size: 58, bg: '#344c3d', ink: '#efe5d5', width: 768 }) });
-  const bx = world.brandX;   // rótulo sobre el escritorio de Daniel
+  const brand = new T.MeshBasicMaterial({ map: logoTexture({ width: 1024, height: 154, pad: .1 }), toneMapped: false });
+  const bx = world.brandX;   // rótulo de The Cave sobre el escritorio de Daniel
   box(root, bx, 2.45, 1.04, 6.8, 1.1, .08, brass);
   box(root, bx, 2.45, 1.1, 6.65, .98, .06, brand);
   for (const x of [bx - 2.9, bx + 2.9]) cylinder(root, x, 3.45, 2, .035, 1.2, metal);
@@ -197,7 +197,7 @@ export function buildOffice(scene, world) {
     } else if (R.kind === 'recep') {
       box(root, centerX, .6, z + 1.5, 3.85, 1.2, .9, wood, .08);
       box(root, centerX, 1.24, z + 1.5, 4, .1, 1, P.cream);
-      const name = new T.MeshBasicMaterial({ map: textTexture('LA CUEVA', { width: 512, size: 50, bg: '#79553b', ink: '#efe5d5' }) });
+      const name = new T.MeshBasicMaterial({ map: logoTexture({ width: 768, height: 160, pad: .1 }), toneMapped: false });
       box(root, centerX, .72, z + 1.96, 2.4, .5, .02, name);
       armchair(x + 7.5, z + 3.6, 0, P.green);
       plant(x + .5, z + .5); plant(x + 7.5, z + .5);
