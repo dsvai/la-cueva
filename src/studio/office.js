@@ -144,10 +144,31 @@ export function buildOffice(scene, world) {
     box(root, x, .69, z, w, .12, d, wood, .12);
     for (const dx of [-w * .36, w * .36]) for (const dz of [-d * .3, d * .3]) box(root, x + dx, .34, z + dz, .06, .65, .06, metal);
   }
+  /* mesa de póker ovalada: pie, canto de nogal acolchado, fieltro verde, cartas y fichas */
+  function pokerTable(f) {
+    const g = group(root, f.x, 0, f.z), rx = f.w / 2, rz = f.d / 2;
+    const oval = (y, h, k, mat, r2) => { const m = cylinder(g, 0, y, 0, 1, h, mat, r2); m.scale.set(rx * k, 1, rz * k); return m; };
+    cylinder(g, 0, .2, 0, .32, .4, P.dark, .5);
+    cylinder(g, 0, .03, 0, .7, .06, P.dark);
+    oval(.62, .18, .82, '#2a1d15');
+    oval(.74, .1, 1, '#3d2618', .98);
+    oval(.77, .09, .985, material('#5a3d28', .45));
+    oval(.79, .05, .9, material('#1f5a3a', .95));
+    const line = oval(.818, .004, .7, new T.MeshBasicMaterial({ color: '#4f7d5c' })); line.castShadow = false;
+    oval(.82, .004, .68, material('#1f5a3a', .95));
+    const n = f.main ? 5 : 3;
+    for (let i = 0; i < n; i++) { const card = box(g, (i - (n - 1) / 2) * .2, .83, -.02, .14, .008, .2, P.cream, .01); card.rotation.y = (i - 2) * .02; }
+    const chipCols = ['#c2403a', '#2f5d8a', P.cream, '#e6c76a', '#241811'];
+    for (let k = 0; k < f.seats; k++) {
+      const a = k / f.seats * Math.PI * 2 + .4, px = Math.cos(a) * rx * .7, pz = Math.sin(a) * rz * .62;
+      for (let j = 0; j < 3 + (k % 3); j++) cylinder(g, px, .83 + j * .026, pz, .05, .022, chipCols[(k + j) % 5]);
+    }
+    if (f.main) { for (let j = 0; j < 6; j++) cylinder(g, .05, .83 + j * .026, .25, .055, .022, chipCols[j % 5]); box(g, -.45, .84, .32, .14, .03, .14, P.cream, .04); }
+  }
   for (const R of Object.values(world.rooms)) {
     const x = R.rx, z = R.ry, centerX = x + R.w / 2;
-    box(root, centerX, .045, z + R.h / 2, R.w - .16, .045, R.h - .16, ['DIR', 'LOUNGE', 'MEET'].includes(R.id) ? '#b49573' : '#c4ab89', .025);
-    for (let p = 0; p < R.w * 2; p++) box(root, x + .25 + p * .5, .071, z + R.h / 2, .012, .003, R.h - .2, '#ad9475', 0);
+    box(root, centerX, .045, z + R.h / 2, R.w - .16, .045, R.h - .16, R.kind === 'poker' ? '#6e3034' : ['DIR', 'LOUNGE', 'MEET'].includes(R.id) ? '#b49573' : '#c4ab89', .025);
+    if (R.kind !== 'poker') for (let p = 0; p < R.w * 2; p++) box(root, x + .25 + p * .5, .071, z + R.h / 2, .012, .003, R.h - .2, '#ad9475', 0);
     const sign = new T.MeshBasicMaterial({ map: textTexture(R.short.toUpperCase(), { width: 512, height: 80, size: 30 }) });
     const label = new T.Mesh(new T.PlaneGeometry(3.6, .56), sign); label.rotation.x = -Math.PI / 2; label.position.set(centerX, .082, z + R.h + .55); root.add(label);
     if (R.kind === 'dept') {
@@ -194,6 +215,15 @@ export function buildOffice(scene, world) {
       shelf(x + 11, z + .48, 1.75, 1.6); shelf(x + 15, z + .48, 1.75, 1.6);
       plant(x + 12.5, z + .5); plant(x + 17.5, z + .5, false);
       box(root, centerX, .085, z + 4, R.w - .3, .03, 3.6, '#d1bea1');
+    } else if (R.kind === 'poker') {
+      // moqueta burdeos con cenefa dorada, barra al fondo y plantas en las esquinas
+      for (const [ix, w] of [[1, 6], [10, 8], [21, 6]]) rug(x + ix + w / 2, z + 3.5, w - .3, 4.6, '#7a3438', P.brass);
+      for (let i = 0; i < 3; i++) box(root, x + 8.5 + i, .5, z + .5, .96, .95, .8, '#3d2618');
+      box(root, x + 9.5, 1.02, z + .5, 3, .1, .95, wood);
+      for (let i = 0; i < 5; i++) cylinder(root, x + 8.3 + i * .6, 1.17, z + .4, .04, .2, [P.green, '#7a3438', P.brass, P.cream, '#5d6e52'][i]);
+      box(root, x + 11.5, .92, z + .5, .8, 1.8, .8, '#5a3d28');
+      shelf(x + 16, z + .48, 1.75, 2); lamp(x + 17.5, z + .6);
+      plant(x + .5, z + .5); plant(x + 27.5, z + .5); plant(x + 6.5, z + .5, false); plant(x + 20.5, z + .5, false);
     } else if (R.kind === 'recep') {
       box(root, centerX, .6, z + 1.5, 3.85, 1.2, .9, wood, .08);
       box(root, centerX, 1.24, z + 1.5, 4, .1, 1, P.cream);
@@ -207,6 +237,11 @@ export function buildOffice(scene, world) {
   for (const f of world.furniture || []) {
     if (f.type === 'sofa') sofa(f.x, f.z, f.w, 0, f.room === 'RECEP' ? '#8a775f' : '#5a6e5d');
     else if (f.type === 'table') table(f.x, f.z, f.w, f.d);
+    else if (f.type === 'poker') {
+      pokerTable(f);
+      const n = Math.round(f.w), skip = n <= 4 ? [0, n - 1] : [];
+      for (let i = 0; i < n; i++) { if (skip.includes(i)) continue; const cx = f.x - n / 2 + .5 + i; chair(cx, f.z - 1.25, true, '#2c1d16'); chair(cx, f.z + 1.75, false, '#2c1d16'); }
+    }
   }
   // mamparas de vidrio de los despachos: perfiles de nogal (fusionados) y vidrio aparte, sin sombra
   const glass = new T.MeshStandardMaterial({ color: '#dcebe6', transparent: true, opacity: .2, roughness: .08, metalness: .1, depthWrite: false });

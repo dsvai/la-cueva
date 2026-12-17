@@ -145,6 +145,36 @@ const Props = (() => {
       return { c, ax: 0, ay: H };
     });
   }
+  /* mesa de póker ovalada: baranda de madera, fieltro verde, cartas comunitarias y fichas */
+  function pokerTable(w, h, opts) {
+    const o = opts || {};
+    return memo('poker' + w + h + JSON.stringify(o), () => {
+      const W = w * 32, D = h * 32, H = D + 10;
+      const [c, x] = cvs(W, H), g = new Pen(x);
+      const ell = (cx, cy, rx, ry, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2); x.fill(); };
+      const cx = W / 2, cy = H / 2 - 4, rx = W / 2 - 3, ry = D / 2 - 4;
+      ell(cx, cy + 9, rx - 4, ry - 2, SH);                                    // sombra
+      g.r(cx - 10, cy + ry - 4, 20, 12, '#2a1d15');                              // pie
+      ell(cx, cy + 4, rx, ry, '#3a2618');                                        // canto
+      ell(cx, cy, rx, ry, o.rail || '#5a3d28');                                  // baranda
+      ell(cx, cy - 1, rx - 2, ry - 2, shade(o.rail || '#5a3d28', .18));
+      ell(cx, cy, rx - 7, ry - 7, '#173f2a');                                    // fieltro
+      ell(cx, cy - 1, rx - 8, ry - 8, o.felt || '#1f5a3a');
+      x.strokeStyle = 'rgba(230,199,106,.45)'; x.lineWidth = 1; x.beginPath(); x.ellipse(cx, cy, rx - 14, ry - 12, 0, 0, Math.PI * 2); x.stroke();
+      // cartas comunitarias
+      const n = o.cards == null ? 5 : o.cards;
+      for (let i = 0; i < n; i++) { const px = cx - n * 6 + i * 12, py = cy - 6; g.r(px, py, 10, 13, '#241811'); g.r(px + 1, py + 1, 8, 11, '#f6efe2'); g.r(px + 3, py + 3, 3, 3, i % 2 ? '#c2403a' : '#241811'); }
+      // fichas delante de los asientos
+      const chips = ['#c2403a', '#2f5d8a', '#efe5d5', '#e6c76a', '#241811'];
+      const seats = o.seats || 6;
+      for (let k = 0; k < seats; k++) {
+        const a = Math.PI * (k / seats) * 2 + .5, px = cx + Math.cos(a) * (rx - 18), py = cy + Math.sin(a) * (ry - 12);
+        for (let j = 0; j < 3; j++) { g.r(px - 3, py - j * 2, 7, 2, shade(chips[(k + j) % 5], -.25)); g.r(px - 3, py - j * 2 - 1, 7, 1, chips[(k + j) % 5]); }
+      }
+      Pen.outline(x, W, H, OUT);
+      return { c, ax: 0, ay: H };
+    });
+  }
   function box(w, h, kind, col) {   // objetos genéricos de 1 baldosa
     return memo('obj' + kind + col + w + h, () => {
       const W = w * 32, H = h; const [c, x] = cvs(W, H), g = new Pen(x);
@@ -262,5 +292,5 @@ const Props = (() => {
       }
     }
   }
-  return { desk, chair, plant, shelf, sofa, table, box, reception, wallDecor, meetChair };
+  return { desk, chair, plant, shelf, sofa, table, pokerTable, box, reception, wallDecor, meetChair };
 })();

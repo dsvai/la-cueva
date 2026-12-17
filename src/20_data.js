@@ -16,10 +16,12 @@ const ROOMS = {
   ATC:    { name: 'Atención al Cliente y Operaciones', short: 'Atención y Ops', floor: ['tile', '#ddd1bd'], wall: '#ad6c62', accent: '#efb2a8', desk: '#b48a63', chair: '#7d433b', kind: 'dept' },
   AUTO:   { name: 'Automatización e IA',              short: 'Automatización', floor: ['metal', '#3a3f48'], wall: '#474b86', accent: '#6ec6d9', desk: '#2f3238', chair: '#2c2f5a', kind: 'dept' },
   DEV:    { name: 'Desarrollo y eCommerce',           short: 'Desarrollo',    floor: ['tile', '#b7bfb1'], wall: '#3c7571', accent: '#86d0c4', desk: '#5b4a3c', chair: '#24504c', kind: 'dept' },
+  POKER:  { name: 'Sala de póker',                   short: 'Sala de póker', floor: ['carpet', '#5b2a2c'], wall: '#3d3028', accent: '#c9a96a', desk: '#5a3d28', chair: '#2c1d16', kind: 'poker' },
   RECEP:  { name: 'Recepción',                        short: 'Recepción',     floor: ['flag', '#bca98a'], wall: '#8a775f', accent: BR.sand, desk: '#d9cbb2', chair: '#3d3028', kind: 'recep' }
 };
-/* planta: [espacio, columnas que ocupa]. Daniel tiene el despacho grande de la esquina y Marco el segundo, independiente. */
-const ROOM_GRID = [[['DIR', 2], ['MARCO', 1]], [['MKT', 1], ['CONT', 1], ['DIS', 1]], [['VENT', 1], ['MEET', 1], ['PAID', 1]], [['ATC', 1], ['AUTO', 1], ['DEV', 1]], [['LOUNGE', 2], ['RECEP', 1]]];
+/* planta: [espacio, columnas que ocupa]. Daniel tiene el despacho grande de la esquina y Marco el segundo, independiente.
+   La sala de póker ocupa una franja entera antes de la zona común. */
+const ROOM_GRID = [[['DIR', 2], ['MARCO', 1]], [['MKT', 1], ['CONT', 1], ['DIS', 1]], [['VENT', 1], ['MEET', 1], ['PAID', 1]], [['ATC', 1], ['AUTO', 1], ['DEV', 1]], [['POKER', 3]], [['LOUNGE', 2], ['RECEP', 1]]];
 const DEPT_IDS = ['DEV', 'DIS', 'PAID', 'CONT', 'MKT', 'AUTO', 'VENT', 'ATC'];
 const DEPT_NAMES = { DIR: 'Dirección', DEV: 'Desarrollo y eCommerce', DIS: 'Diseño y Creatividad', PAID: 'Paid Media', CONT: 'Contenido y Copywriting', MKT: 'Marketing y Estrategia', AUTO: 'Automatización e IA', VENT: 'Ventas y Crecimiento', ATC: 'Atención al Cliente y Operaciones' };
 

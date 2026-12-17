@@ -157,6 +157,27 @@ const World = (() => {
       put(Props.shelf({ w: 2, seed: 32 }), R.ix0 + 14, R.iy0 + 0, 2, 1, { room: id });
       plantAt(R, 12, 0, 'tall'); plantAt(R, 17, 0);
       box(R, 5, 0, 54, 'lamp', '#e6d3a6'); lights.push({ x: (R.ix0 + 5.5) * TILE, y: (R.iy0 + 0.3) * TILE, r: 80, c: '#ffd9a0', a: .2 });
+    } else if (R.kind === 'poker') {
+      // tres mesas de Texas Hold'em (la central, más grande, es la de la partida), barra al fondo y luz cálida sobre cada mesa
+      const ch = Props.chair(R.chair);
+      const tables = [[2, 4, 4], [11, 6, 6], [22, 4, 4]];
+      for (const [ix, w, seats] of tables) {
+        put(Props.pokerTable(w, 2, { seats, cards: ix === 11 ? 5 : 3 }), R.ix0 + ix, R.iy0 + 2, w, 2, { room: id });
+        for (let i = 0; i < w; i++) {
+          if (w === 4 && (i === 0 || i === 3)) continue;
+          const gx = (R.ix0 + ix + i) * TILE + 16;
+          const gyN = (R.iy0 + 2) * TILE - 4; objects.push({ spr: ch.tall, x: gx - ch.tall.ax, y: gyN - 6 - ch.tall.ay, key: gyN - 8, kind: 'chair', room: id }); block(R.ix0 + ix + i, R.iy0 + 1, 1, 1);
+          const gyS = (R.iy0 + 5) * TILE - 7; objects.push({ spr: ch.seat, x: gx - ch.seat.ax, y: gyS - ch.seat.ay, key: gyS - 6, kind: 'chair', room: id }); objects.push({ spr: ch.back, x: gx - ch.back.ax, y: gyS - 3 - ch.back.ay, key: gyS + 3, kind: 'chair', room: id }); block(R.ix0 + ix + i, R.iy0 + 4, 1, 1);
+        }
+        lights.push({ x: (R.ix0 + ix + w / 2) * TILE, y: (R.iy0 + 3) * TILE, r: w * 18, c: '#ffd9a0', a: .22 });
+        furniture.push({ type: 'poker', x: R.rx + ix + w / 2, z: R.ry + 3, w: w - .2, d: 1.9, seats, main: ix === 11, room: id });
+      }
+      put(Props.box(3, 40, 'counter'), R.ix0 + 8, R.iy0 + 0, 3, 1, { room: id });
+      box(R, 11, 0, 58, 'fridge', '#5a3d28');
+      put(Props.shelf({ w: 2, seed: 41, wood: '#5a3d28' }), R.ix0 + 15, R.iy0 + 0, 2, 1, { room: id });
+      box(R, 17, 0, 54, 'lamp', '#e6d3a6');
+      plantAt(R, 0, 0, 'tall'); plantAt(R, 27, 0, 'tall'); plantAt(R, 6, 0); plantAt(R, 20, 0);
+      R.table = { tx: R.ix0 + 14, ty: R.iy0 + 5 };          // donde se sienta Daniel a jugar (para la vista y la invitación)
     } else if (R.kind === 'recep') {
       put(Props.reception(), R.ix0 + 2, R.iy0 + 1, 4, 1, { room: id });
       box(R, 7, 3, 36, 'armchair', BR.forest);
@@ -238,6 +259,7 @@ const World = (() => {
     // mamparas de los despachos (con hueco de puerta)
     for (const w of walls) { x.fillStyle = '#3d3028'; x.fillRect(Math.min(w.x0, w.x1) * TILE - 2, Math.min(w.z0, w.z1) * TILE - 2, Math.abs(w.x1 - w.x0) * TILE + 4, Math.abs(w.z1 - w.z0) * TILE + 4); x.fillStyle = 'rgba(220,235,230,.55)'; x.fillRect(Math.min(w.x0, w.x1) * TILE - 1, Math.min(w.z0, w.z1) * TILE - 1, Math.abs(w.x1 - w.x0) * TILE + 2, Math.abs(w.z1 - w.z0) * TILE + 2); }
     rug(rooms.RECEP, 1, 3, 6, 3, BR.forest, BR.beige);
+    if (rooms.POKER) for (const ix of [1, 10, 21]) rug(rooms.POKER, ix, 1, ix === 10 ? 8 : 6, 5, '#6e2f32', '#c9a96a');
     // logotipo en el centro del muro norte, sobre el núcleo
     const rx = brandX * TILE, ry = TILE + 18;
     const pb = logoImg ? BR.beige : BR.forest;

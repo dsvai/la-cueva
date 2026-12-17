@@ -99,6 +99,11 @@ Claves de diseño:
 | `src/60_store.js` | Persistencia, fusión de cambios remotos, actividad, consumo y contrato del orquestador |
 | `src/65_agents.js`, `src/70_ai.js`, `src/72_chat.js`, `src/75_orch.js` | Plantilla, memoria, IA, chat, orquestador y herramientas |
 | `src/80_ui.js`, `src/85_panels.js`, `src/90_main.js` | Interfaz, paneles y arranque |
+| `src/87_poker.js`, `src/88_poker_ui.js` | Sala de póker: motor de Texas Hold'em sin límite (sin DOM ni IA) y mesa a pantalla completa |
+
+### Sala de póker
+
+Franja propia en la oficina (2D y 3D) con tres mesas. Al entrar con el personaje aparece «Jugar» (también el botón de ficha del lateral o la tecla P dentro de la sala). Reglas completas: ciegas, subida mínima, all-in que no reabre la apuesta, botes laterales, botes divididos y mejor mano de 5 entre 7. Los rivales llevan la cara de los agentes y deciden con equidad por simulación y pot odds: **no llaman a la IA ni consumen cuota**. Las fichas son ficticias y se guardan solo en el navegador (`localStorage`, clave `lc_poker_v1`); no tocan la base de datos ni hay dinero real. Prueba: `test/poker_test.mjs`.
 
 ## Pruebas
 
