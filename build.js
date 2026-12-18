@@ -5,14 +5,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { buildSync } from 'esbuild';
+import { buildSync, transformSync } from 'esbuild';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const S = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-const JS = ['10_core.js', '11_chars.js', '12_tiles.js', '13_props.js', '20_data.js', '30_world.js', '45_controls.js', '50_view.js', '60_store.js', '65_agents.js', '70_ai.js', '72_chat.js', '75_orch.js', '80_ui.js', '85_panels.js', '87_poker.js', '88_poker_ui.js', '90_main.js'];
+const JS = ['10_core.js', '11_chars.js', '12_tiles.js', '13_props.js', '20_data.js', '30_world.js', '45_controls.js', '50_view.js', '60_store.js', '65_agents.js', '70_ai.js', '72_chat.js', '75_orch.js', '80_ui.js', '85_panels.js', '86_games.js', '87_poker.js', '88_poker_ui.js', '89_chess.js', '89_chess_ui.js', '89_race.js', '89_race_ui.js', '90_main.js'];
 const logoBuf = fs.readFileSync(path.join(root, 'assets/logo.png'));
 const studioJs = buildSync({ entryPoints: [path.join(root, 'src/studio/index.js')], bundle: true, minify: true, write: false, format: 'iife', platform: 'browser', target: 'es2020', legalComments: 'inline' }).outputFiles[0].text;
-const appJs = studioJs + '\n' + JS.map(S).join('\n');
+// Los juegos de la planta 1 no forman parte del orquestador ni del worker: se minifican para que pesen menos al cargar.
+const GAMES = new Set(['86_games.js', '87_poker.js', '88_poker_ui.js', '89_chess.js', '89_chess_ui.js', '89_race.js', '89_race_ui.js']);
+const part = f => (GAMES.has(f) ? transformSync(S(f), { minify: true, target: 'es2020', legalComments: 'none' }).code : S(f));
+const appJs = studioJs + '\n' + JS.map(part).join('\n');
 
 // 1) artefacto
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });

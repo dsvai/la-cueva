@@ -99,11 +99,20 @@ Claves de diseño:
 | `src/60_store.js` | Persistencia, fusión de cambios remotos, actividad, consumo y contrato del orquestador |
 | `src/65_agents.js`, `src/70_ai.js`, `src/72_chat.js`, `src/75_orch.js` | Plantilla, memoria, IA, chat, orquestador y herramientas |
 | `src/80_ui.js`, `src/85_panels.js`, `src/90_main.js` | Interfaz, paneles y arranque |
-| `src/87_poker.js`, `src/88_poker_ui.js` | Sala de póker: motor de Texas Hold'em sin límite (sin DOM ni IA) y mesa a pantalla completa |
+| `src/86_games.js` | Sala de juegos de la planta 1: invitación junto a cada mesa, botón del mando, pausa de la oficina mientras se juega |
+| `src/87_poker.js`, `src/88_poker_ui.js` | Póker: motor de Texas Hold'em sin límite (sin DOM ni IA) y mesa a pantalla completa |
+| `src/89_chess.js`, `src/89_chess_ui.js` | Ajedrez: motor con reglas completas y rival automático (sin DOM ni IA) y tablero a pantalla completa |
+| `src/89_race.js`, `src/89_race_ui.js`, `src/studio/race.js` | Simulador de carreras: física, circuito y piloto automático (sin DOM ni IA), interfaz con vista 2D y vista 3D (Three.js) |
 
-### Sala de póker
+### Sala de juegos (planta 1)
 
-Franja propia en la oficina (2D y 3D) con tres mesas. Al entrar con el personaje aparece «Jugar» (también el botón de ficha del lateral o la tecla P dentro de la sala). Reglas completas: ciegas, subida mínima, all-in que no reabre la apuesta, botes laterales, botes divididos y mejor mano de 5 entre 7. Los rivales llevan la cara de los agentes y deciden con equidad por simulación y pot odds: **no llaman a la IA ni consumen cuota**. Las fichas son ficticias y se guardan solo en el navegador (`localStorage`, clave `lc_poker_v1`); no tocan la base de datos ni hay dinero real. Prueba: `test/poker_test.mjs`.
+La oficina tiene dos plantas. La planta 1 está a la derecha de la planta baja en la misma cuadrícula (`World.floors`): se sube pisando la escalera de la zona común (o con el botón de la sala de juegos junto a los de zoom, que también abre cada juego) y se baja por la escalera del vestíbulo. Las vistas 2D y 3D solo dibujan la planta en la que estás. Los agentes nunca suben (las casillas de escalera están vetadas para ellos y arriba no hay puestos), así que sus estados siguen saliendo solo de su trabajo real. Mientras un juego ocupa la pantalla, la oficina deja de dibujarse (`View.pause`).
+
+Ningún juego llama a la IA, escribe en la base de datos ni usa dinero real; lo que guardan (fichas, partida, récords) se queda en el `localStorage` del navegador.
+
+- **Póker:** una mesa de Texas Hold'em sin límite. Reglas completas: ciegas, subida mínima, all-in que no reabre la apuesta, botes laterales, botes divididos y mejor mano de 5 entre 7. Los rivales llevan la cara de los agentes y deciden con equidad por simulación y pot odds. Fichas ficticias en `lc_poker_v1`. Prueba: `test/poker_test.mjs`.
+- **Ajedrez:** enroques, captura al paso, coronación, jaque mate, ahogado, material insuficiente, 50 movimientos y triple repetición, con notación en español. Rival automático de tres niveles (alfa-beta con quiescencia y tablas de posición, con tiempo limitado) o dos personas en el mismo equipo. Partida y estadísticas en `lc_chess_v1`. Prueba: `test/chess_test.mjs` (recuentos perft de referencia).
+- **Simulador de carreras:** un circuito («La Cueva Ring») y un único modelo de coche en dos colores. Dos puestos: contra el piloto automático (tres niveles) o dos personas a pantalla partida. Puesto 1: W A S D; puesto 2: flechas; también mandos de consola y botones táctiles. Física arcade a paso fijo (1/120 s), hierba que frena, muros, choques entre coches, vueltas con cronómetro y control de sentido contrario. Vista 3D con cámara de persecución si hay aceleración gráfica (se libera al cerrar); si no, vista cenital en 2D. Récords en `lc_race_v1`. Prueba: `test/race_test.mjs`.
 
 ## Pruebas
 

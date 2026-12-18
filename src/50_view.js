@@ -6,6 +6,10 @@ const View = (() => {
   const cam = { x: 0, y: 0, z: 2, follow: true, tx: null, ty: null };
   const ents = new Map();               // agentes visibles
   let player = null, selected = null, hover = null;
+  /* planta visible (0 = oficina, 1 = sala de juegos): la de tu personaje, salvo que mires algo de la otra */
+  let floor = 0, paused = false;
+  const floorOf = px => (World.floorAt ? World.floorAt(px) : 0);
+  const bounds = () => (World.floors && World.floors[floor]) || { x0: 0, y0: 0, x1: World.W, y1: World.H };
   const keys = new Set();
   let showNames = true, ambient = true, reduced = false;
   let statusOf = () => ({ state: 'idle' });
@@ -149,10 +153,25 @@ const View = (() => {
     const nx = player.x + mx * sp, ny = player.y + my * sp;
     if (free(nx, player.y)) player.x = nx;
     if (free(player.x, ny)) player.y = ny;
+    // escalera: al pisarla subes o bajas de planta
+    const st = World.stairAt && World.stairAt(player.x, player.y - 4);
+    if (st) { const to = World.stairById(st.to); if (to) arrive(to.arrive); }
+  }
+  function arrive(p) {
+    player.x = p.x; player.y = p.y; player.dir = p.dir || player.dir; player.pose = 'stand';
+    floor = floorOf(player.x); cam.follow = true; cam.tx = null; cam.x = player.x; cam.y = player.y - 16;
+    if (studio && cam.z < 1.25) cam.z = 1.5;
+    select(null); clearHover();
+    Bus.emit('floor:change', floor);
+  }
+  /* ir directamente a una planta (botón de la sala de juegos) */
+  function goFloor(level) {
+    if (!player || !World.stairById) return;
+    const st = World.stairById(level === 1 ? 'up-top' : 'down-bottom'); if (st) arrive(st.arrive);
   }
   function nearAgent() {
     if (!player) return null; let best = null, bd = 46;
-    for (const e of ents.values()) { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < bd) { bd = d; best = e; } }
+    for (const e of ents.values()) { if (floorOf(e.x) !== floorOf(player.x)) continue; const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < bd) { bd = d; best = e; } }
     return best;
   }
 
@@ -251,15 +270,17 @@ const View = (() => {
   function frame(ts) {
     raf = requestAnimationFrame(frame);
     const now = ts / 1000, dt = Math.min(0.05, lastT ? now - lastT : 0.016); lastT = now;
+    if (paused) return;                              // un juego a pantalla completa tapa la oficina: no se dibuja
     if (!studio && now - phaseCheck > 30) { phaseCheck = now; const p = World.phaseNow(); if (p !== phase) { phase = p; staticLayer = World.buildStatic(p); } }
     for (const e of ents.values()) updateAgent(e, dt, now);
     updatePlayer(dt);
     // cámara
     if (cam.tx != null) { cam.x = lerp(cam.x, cam.tx, Math.min(1, dt * 5)); cam.y = lerp(cam.y, cam.ty, Math.min(1, dt * 5)); if (Math.hypot(cam.x - cam.tx, cam.y - cam.ty) < 1) cam.tx = null; }
     else if (cam.follow && player) { cam.x = lerp(cam.x, player.x, Math.min(1, dt * 6)); cam.y = lerp(cam.y, player.y - 16, Math.min(1, dt * 6)); }
+    if (cam.follow && player) floor = floorOf(player.x);
     clampCam();
     if (studio) {
-      studio.render(cam, ents, player, selected && selected.id, hover && hover.id, showNames, reduced, now);
+      studio.render(cam, ents, player, selected && selected.id, hover && hover.id, showNames, reduced, now, floor);
       Bus.emit('view:frame'); return;
     }
     const s = cam.z * dpr;
@@ -267,6 +288,7 @@ const View = (() => {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#1e1712'; ctx.fillRect(0, 0, cv.width, cv.height);
     const ox = Math.round(-cam.vx * s), oy = Math.round(-cam.vy * s);
     ctx.setTransform(s, 0, 0, s, ox, oy); ctx.imageSmoothingEnabled = false;
+    const B = bounds(); ctx.save(); ctx.beginPath(); ctx.rect(B.x0 * TILE, B.y0 * TILE, (B.x1 - B.x0) * TILE, (B.y1 - B.y0) * TILE); ctx.clip();   // solo la planta visible
     if (staticLayer) {
       const sx = Math.max(0, Math.floor(cam.vx) - 1), sy = Math.max(0, Math.floor(cam.vy) - 1);
       const sw = Math.min(staticLayer.width - sx, Math.ceil(cam.vw) + 3), sh = Math.min(staticLayer.height - sy, Math.ceil(cam.vh) + 3);
@@ -291,14 +313,16 @@ const View = (() => {
     drawLights(now);
     for (const e of ents.values()) if (e.x > x0 && e.x < x1 && e.y > y0 && e.y < y1) drawTag(e, false);
     if (player) drawTag(player, true);
+    ctx.restore();
     Bus.emit('view:frame');
   }
   let _deskIdx = null;
   function deskIndex() { if (!_deskIdx) { _deskIdx = new Map(); for (const st of Object.values(World.stations)) _deskIdx.set(st.desk, st); for (const st of World.spare) _deskIdx.set(st.desk, st); } return _deskIdx; }
   function clampCam() {
-    if (studio) { cam.x = clamp(cam.x, 0, World.W * TILE); cam.y = clamp(cam.y, 0, World.H * TILE); return; }
-    const ww = World.W * TILE, wh = World.H * TILE, hw = vw / cam.z / 2, hh = vh / cam.z / 2;
-    cam.x = ww < hw * 2 ? ww / 2 : clamp(cam.x, hw, ww - hw); cam.y = wh < hh * 2 ? wh / 2 : clamp(cam.y, hh, wh - hh);
+    const B = bounds(), bx0 = B.x0 * TILE, by0 = B.y0 * TILE, bx1 = B.x1 * TILE, by1 = B.y1 * TILE;
+    if (studio) { cam.x = clamp(cam.x, bx0, bx1); cam.y = clamp(cam.y, by0, by1); return; }
+    const ww = bx1 - bx0, wh = by1 - by0, hw = vw / cam.z / 2, hh = vh / cam.z / 2;
+    cam.x = ww < hw * 2 ? bx0 + ww / 2 : clamp(cam.x, bx0 + hw, bx1 - hw); cam.y = wh < hh * 2 ? by0 + wh / 2 : clamp(cam.y, by0 + hh, by1 - hh);
   }
   function resize() {
     const r = cv.getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -310,7 +334,7 @@ const View = (() => {
   function pick(sx, sy) {
     if (studio) return ents.get(studio.pick(sx, sy)) || null;
     const p = screenToWorld(sx, sy); let best = null, bd = 1e9;
-    for (const e of ents.values()) { const cx = e.x, cy = e.y - 20; if (Math.abs(p.x - cx) < 13 && p.y > e.y - 44 && p.y < e.y + 2) { const d = Math.abs(p.y - cy); if (d < bd) { bd = d; best = e; } } }
+    for (const e of ents.values()) { if (floorOf(e.x) !== floor) continue; const cx = e.x, cy = e.y - 20; if (Math.abs(p.x - cx) < 13 && p.y > e.y - 44 && p.y < e.y + 2) { const d = Math.abs(p.y - cy); if (d < bd) { bd = d; best = e; } } }
     return best;
   }
   function zoomBy(dir, sx, sy) {
@@ -340,7 +364,7 @@ const View = (() => {
     player = mkEnt('__me', PLAYER_LOOK, World.spawn.x, World.spawn.y, 'N'); player.mode = 'player';
     // Estudio: núcleo de dirección en escritorio; móvil: siguiendo a tu personaje.
     if (studio && vw >= 700) { cam.follow = false; cam.x = World.rooms.DIR.cx; cam.y = World.rooms.DIR.cy; cam.z = 1.25; }
-    else if (vw >= 700) { cam.follow = false; const mh = World.H * TILE; cam.z = mh <= vh ? 1 : 0.75; cam.x = World.W * TILE / 2; cam.y = Math.min(mh / 2, vh / cam.z / 2 + 4); }
+    else if (vw >= 700) { cam.follow = false; const B = bounds(), mh = (B.y1 - B.y0) * TILE; cam.z = mh <= vh ? 1 : 0.75; cam.x = (B.x0 + B.x1) * TILE / 2; cam.y = Math.min(mh / 2, vh / cam.z / 2 + 4); }
     else { cam.x = player.x; cam.y = player.y - 60; cam.z = 1; }
     // entrada: teclado
     window.addEventListener('keydown', ev => {
@@ -374,12 +398,13 @@ const View = (() => {
     raf = requestAnimationFrame(frame);
   }
   function select(id) { selected = id ? ents.get(id) || null : null; onSelect(id); }
-  function focusAgent(id) { const e = ents.get(id); if (!e) return; clearHover(); cam.follow = false; cam.tx = e.x; cam.ty = e.y - 20; if (cam.z < 2) cam.z = 2; select(id); }
-  function focusRoom(rid) { const R = World.rooms[rid]; if (!R) return; clearHover(); cam.follow = false; cam.tx = R.cx; cam.ty = R.cy; if (cam.z < 1.5) cam.z = 1.5; }
-  function centerMe() { clearHover(); cam.follow = true; cam.tx = null; if (studio && cam.z < 1.25) cam.z = 1.5; }
-  function overview() { clearHover(); cam.follow = false; if (studio) { const s = studio.overview(); cam.tx = s.x; cam.ty = s.y; cam.z = s.z; } else { cam.tx = World.W * TILE / 2; cam.ty = World.H * TILE / 2; const fit = Math.min(vw / (World.W * TILE), vh / (World.H * TILE)); cam.z = [...Z_STEPS].reverse().find(z => z <= fit) || Z_STEPS[0]; } Bus.emit('view:zoom', cam.z); }
+  function focusAgent(id) { const e = ents.get(id); if (!e) return; floor = floorOf(e.x); clearHover(); cam.follow = false; cam.tx = e.x; cam.ty = e.y - 20; if (cam.z < 2) cam.z = 2; select(id); }
+  function focusRoom(rid) { const R = World.rooms[rid]; if (!R) return; floor = R.level || 0; clearHover(); cam.follow = false; cam.tx = R.cx; cam.ty = R.cy; if (cam.z < 1.5) cam.z = 1.5; }
+  function centerMe() { clearHover(); if (player) floor = floorOf(player.x); cam.follow = true; cam.tx = null; if (studio && cam.z < 1.25) cam.z = 1.5; }
+  function overview() { clearHover(); cam.follow = false; if (studio) { const s = studio.overview(floor); cam.tx = s.x; cam.ty = s.y; cam.z = s.z; } else { const B = bounds(), bw = (B.x1 - B.x0) * TILE, bh = (B.y1 - B.y0) * TILE; cam.tx = B.x0 * TILE + bw / 2; cam.ty = B.y0 * TILE + bh / 2; const fit = Math.min(vw / bw, vh / bh); cam.z = [...Z_STEPS].reverse().find(z => z <= fit) || Z_STEPS[0]; } Bus.emit('view:zoom', cam.z); }
   function screenPosOf(id) { const e = ents.get(id); if (!e) return null; if (studio) return studio.project(e.x, e.y, e.pose === 'sit' ? 1.62 : 1.94); return { x: (e.x - cam.x) * cam.z + vw / 2, y: (e.y - 46 - cam.y) * cam.z + vh / 2 }; }
   function setPad(x, y) { pad.x = x; pad.y = y; }
   function rebuildStatic() { if (!studio) staticLayer = World.buildStatic(phase); }
-  return { init, setAgents, select, focusAgent, focusRoom, centerMe, overview, zoomBy, screenPosOf, setPad, rebuildStatic, get selected() { return selected && selected.id; }, set showNames(v) { showNames = v; }, set ambient(v) { ambient = v; }, cam, ents, _player: () => player };
+  function pause(on) { paused = !!on; if (paused) { keys.clear(); pad.x = 0; pad.y = 0; } else lastT = 0; }
+  return { init, setAgents, select, focusAgent, focusRoom, centerMe, overview, zoomBy, screenPosOf, setPad, rebuildStatic, goFloor, pause, get floor() { return floor; }, get selected() { return selected && selected.id; }, set showNames(v) { showNames = v; }, set ambient(v) { ambient = v; }, cam, ents, _player: () => player };
 })();

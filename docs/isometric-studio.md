@@ -45,3 +45,9 @@ Implementar la opción 2 elegida por Daniel: oficina 3D isométrica, madera, ver
 - [Three.js: cámara ortográfica](https://threejs.org/docs/#OrthographicCamera)
 - [Three.js: renderer](https://threejs.org/docs/#WebGLRenderer)
 - [Three.js: selección por rayos](https://threejs.org/docs/#Raycaster)
+
+## Dos plantas y sala de juegos
+
+- La planta 1 se construye con `UP_GRID` a la derecha de la planta baja, en la misma cuadrícula (`World.UPX`). `World.floors` guarda los límites de cada planta; la vista 2D recorta el dibujo y la cámara a la planta actual, y el estudio 3D muestra solo el grupo de esa planta (`setLevel`).
+- Las escaleras (`World.stairs`) llevan de una planta a otra al pisarlas. Sus casillas están vetadas a los agentes (`noAgent`) y arriba no hay puestos ni esperas: los agentes no suben nunca.
+- Los juegos (`World.games`) solo dibujan y calculan en el navegador; la oficina se pausa mientras están abiertos. El simulador de carreras tiene su propia escena 3D (`src/studio/race.js`), que se libera entera al cerrar, y usa la vista 2D si el WebGL es por software.

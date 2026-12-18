@@ -2,20 +2,27 @@ import * as T from 'three';
 import { box, sphere, cylinder, group, material, palette as P, textTexture, logoTexture, woodMaterial, mergeStatic } from './primitives.js';
 
 export function buildOffice(scene, world) {
-  const root = new T.Group(); scene.add(root);
+  // dos plantas: la oficina (planta baja) y la sala de juegos (planta 1); solo se ve la planta en la que estás
+  const ground = new T.Group(), upper = new T.Group(); upper.visible = false; scene.add(ground, upper);
+  let root = ground;
+  const GW = world.W0 || world.W, GH = world.H0 || world.H;
   const wood = woodMaterial(), darkWood = material('#694b37'), green = material(P.green);
   const metal = material('#394138', .4), cream = material(P.cream), brass = material(P.brass, .4);
   const screens = [];
-  const sizeZ = world.H - 2;
-  box(root, world.W / 2, -.3, sizeZ / 2, world.W - 1, .6, sizeZ - 1, '#b6a58d', .16);
-  box(root, world.W / 2, -.01, sizeZ / 2, world.W - 1.4, .08, sizeZ - 1.4, '#e1d7c6', .02);
-  // Quiet stone joints give scale to the continuous, walkable circulation areas.
-  for (let x = 2; x < world.W - 1; x += 2) box(root, x, .036, sizeZ / 2, .012, .003, sizeZ - 1.5, '#cbbfae', 0);
-  for (let z = 3; z < sizeZ; z += 2) box(root, world.W / 2, .037, z, world.W - 1.5, .003, .012, '#cbbfae', 0);
-  box(root, world.W / 2, 1.75, .8, world.W - 1, 3.5, .2, P.green);
-  box(root, .8, 1.75, sizeZ / 2, .2, 3.5, sizeZ - 1, P.green);
-  box(root, world.W - .8, .12, sizeZ / 2, .18, .24, sizeZ - 1, P.stone);
-  box(root, world.W / 2, .12, sizeZ - .7, world.W - 1, .24, .18, P.stone);
+  const sizeZ = GH - 2;
+  /* losa, juntas, muro norte y muro oeste de una planta que empieza en la columna ox */
+  function shell(ox, sz) {
+    box(root, ox + GW / 2, -.3, sz / 2, GW - 1, .6, sz - 1, '#b6a58d', .16);
+    box(root, ox + GW / 2, -.01, sz / 2, GW - 1.4, .08, sz - 1.4, '#e1d7c6', .02);
+    // Quiet stone joints give scale to the continuous, walkable circulation areas.
+    for (let x = 2; x < GW - 1; x += 2) box(root, ox + x, .036, sz / 2, .012, .003, sz - 1.5, '#cbbfae', 0);
+    for (let z = 3; z < sz; z += 2) box(root, ox + GW / 2, .037, z, GW - 1.5, .003, .012, '#cbbfae', 0);
+    box(root, ox + GW / 2, 1.75, .8, GW - 1, 3.5, .2, P.green);
+    box(root, ox + .8, 1.75, sz / 2, .2, 3.5, sz - 1, P.green);
+    box(root, ox + GW - .8, .12, sz / 2, .18, .24, sz - 1, P.stone);
+    box(root, ox + GW / 2, .12, sz - .7, GW - 1, .24, .18, P.stone);
+  }
+  shell(0, sizeZ);
   // Tall window bays, cream reveals and walnut mullions. Cutaway front remains open.
   const sky = new T.MeshBasicMaterial({ color: '#dfe9de' });
   for (const x of [3.2, 8.2, 22.4, 27.6]) {
@@ -166,9 +173,10 @@ export function buildOffice(scene, world) {
     if (f.main) { for (let j = 0; j < 6; j++) cylinder(g, .05, .83 + j * .026, .25, .055, .022, chipCols[j % 5]); box(g, -.45, .84, .32, .14, .03, .14, P.cream, .04); }
   }
   for (const R of Object.values(world.rooms)) {
+    if (R.level) continue;                            // la planta 1 se construye aparte
     const x = R.rx, z = R.ry, centerX = x + R.w / 2;
-    box(root, centerX, .045, z + R.h / 2, R.w - .16, .045, R.h - .16, R.kind === 'poker' ? '#6e3034' : ['DIR', 'LOUNGE', 'MEET'].includes(R.id) ? '#b49573' : '#c4ab89', .025);
-    if (R.kind !== 'poker') for (let p = 0; p < R.w * 2; p++) box(root, x + .25 + p * .5, .071, z + R.h / 2, .012, .003, R.h - .2, '#ad9475', 0);
+    box(root, centerX, .045, z + R.h / 2, R.w - .16, .045, R.h - .16, ['DIR', 'LOUNGE', 'MEET'].includes(R.id) ? '#b49573' : '#c4ab89', .025);
+    for (let p = 0; p < R.w * 2; p++) box(root, x + .25 + p * .5, .071, z + R.h / 2, .012, .003, R.h - .2, '#ad9475', 0);
     const sign = new T.MeshBasicMaterial({ map: textTexture(R.short.toUpperCase(), { width: 512, height: 80, size: 30 }) });
     const label = new T.Mesh(new T.PlaneGeometry(3.6, .56), sign); label.rotation.x = -Math.PI / 2; label.position.set(centerX, .082, z + R.h + .55); root.add(label);
     if (R.kind === 'dept') {
@@ -215,15 +223,6 @@ export function buildOffice(scene, world) {
       shelf(x + 11, z + .48, 1.75, 1.6); shelf(x + 15, z + .48, 1.75, 1.6);
       plant(x + 12.5, z + .5); plant(x + 17.5, z + .5, false);
       box(root, centerX, .085, z + 4, R.w - .3, .03, 3.6, '#d1bea1');
-    } else if (R.kind === 'poker') {
-      // moqueta burdeos con cenefa dorada, barra al fondo y plantas en las esquinas
-      for (const [ix, w] of [[1, 6], [10, 8], [21, 6]]) rug(x + ix + w / 2, z + 3.5, w - .3, 4.6, '#7a3438', P.brass);
-      for (let i = 0; i < 3; i++) box(root, x + 8.5 + i, .5, z + .5, .96, .95, .8, '#3d2618');
-      box(root, x + 9.5, 1.02, z + .5, 3, .1, .95, wood);
-      for (let i = 0; i < 5; i++) cylinder(root, x + 8.3 + i * .6, 1.17, z + .4, .04, .2, [P.green, '#7a3438', P.brass, P.cream, '#5d6e52'][i]);
-      box(root, x + 11.5, .92, z + .5, .8, 1.8, .8, '#5a3d28');
-      shelf(x + 16, z + .48, 1.75, 2); lamp(x + 17.5, z + .6);
-      plant(x + .5, z + .5); plant(x + 27.5, z + .5); plant(x + 6.5, z + .5, false); plant(x + 20.5, z + .5, false);
     } else if (R.kind === 'recep') {
       box(root, centerX, .6, z + 1.5, 3.85, 1.2, .9, wood, .08);
       box(root, centerX, 1.24, z + 1.5, 4, .1, 1, P.cream);
@@ -234,15 +233,84 @@ export function buildOffice(scene, world) {
     }
   }
   // asientos de la zona común y la recepción (los mismos que usa la simulación para esperar)
-  for (const f of world.furniture || []) {
-    if (f.type === 'sofa') sofa(f.x, f.z, f.w, 0, f.room === 'RECEP' ? '#8a775f' : '#5a6e5d');
-    else if (f.type === 'table') table(f.x, f.z, f.w, f.d);
-    else if (f.type === 'poker') {
-      pokerTable(f);
-      const n = Math.round(f.w), skip = n <= 4 ? [0, n - 1] : [];
-      for (let i = 0; i < n; i++) { if (skip.includes(i)) continue; const cx = f.x - n / 2 + .5 + i; chair(cx, f.z - 1.25, true, '#2c1d16'); chair(cx, f.z + 1.75, false, '#2c1d16'); }
+  const levelOf = f => (world.rooms[f.room] && world.rooms[f.room].level) || 0;
+  function furnish(level) {
+    for (const f of world.furniture || []) {
+      if (levelOf(f) !== level) continue;
+      if (f.type === 'sofa') sofa(f.x, f.z, f.w, 0, f.room === 'RECEP' ? '#8a775f' : '#5a6e5d');
+      else if (f.type === 'table') table(f.x, f.z, f.w, f.d);
+      else if (f.type === 'stairs') stairs3d(f);
+      else if (f.type === 'poker') { pokerTable(f); for (const dx of [-2, 0, 2]) { chair(f.x + dx, f.z - 1.25, true, '#2c1d16'); chair(f.x + dx, f.z + 1.75, false, '#2c1d16'); } }
+      else if (f.type === 'chess') { chessTable3d(f); chair(f.x, f.z - 1.25, true, '#3d3028'); chair(f.x, f.z + 1.75, false, '#3d3028'); }
+      else if (f.type === 'rig') rig3d(f);
+      else if (f.type === 'screen') bigScreen3d(f);
     }
   }
+  /* escalera: 'up' sube hacia el norte (planta baja); 'down' es el hueco que baja (planta 1) */
+  function stairs3d(f) {
+    const w = 1.8, n = 9;
+    if (f.dir === 'up') {
+      const rise = 2.3, run = 2;
+      for (let i = 0; i < n; i++) { const top = (i + 1) * rise / n, zc = f.z + run / 2 - (i + .5) * run / n; box(root, f.x, top / 2, zc, w, top, run / n + .01, i % 2 ? '#a9825a' : '#b48a5f', .01); }
+      const len = Math.hypot(run, rise), ang = Math.atan2(rise, run);
+      for (const sx of [-1, 1]) {
+        const side = box(root, f.x + sx * (w / 2 + .05), rise / 2 + .05, f.z, .1, .12, len, P.walnut, .02); side.rotation.x = ang;
+        const rail = box(root, f.x + sx * (w / 2 + .05), rise / 2 + .95, f.z, .06, .06, len, brass, .02); rail.rotation.x = ang;
+        for (let k = 0; k < 4; k++) { const t = (k + .5) / 4; box(root, f.x + sx * (w / 2 + .05), rise * t + .45, f.z + run / 2 - run * t, .04, .9, .04, metal); }
+      }
+    } else {
+      box(root, f.x, .05, f.z, w + .2, .04, 2.1, '#2a1d15', .01);
+      for (let i = 0; i < n; i++) { const zc = f.z - 1 + (i + .5) * 2 / n, c = new T.Color('#b48a5f').multiplyScalar(.25 + .75 * (i / n)); box(root, f.x, .075, zc, w, .02, 2 / n - .03, '#' + c.getHexString(), .005); }
+      for (const [x0, z0, x1, z1] of [[-1, -1, 1, -1], [-1, -1, -1, 1], [1, -1, 1, 1]]) {
+        const cx = f.x + (x0 + x1) / 2 * (w / 2 + .1), cz = f.z + (z0 + z1) / 2 * 1.05, alongX = z0 === z1, len = alongX ? w + .2 : 2.1;
+        box(root, cx, .95, cz, alongX ? len : .06, .06, alongX ? .06 : len, brass, .02);
+        for (let k = 0; k <= 3; k++) { const t = k / 3; box(root, f.x + (x0 + (x1 - x0) * t) * (w / 2 + .1), .48, f.z + (z0 + (z1 - z0) * t) * 1.05, .04, .92, .04, metal); }
+      }
+    }
+  }
+  /* mesa de ajedrez: pie, tablero de 8×8 y algunas piezas */
+  function chessTable3d(f) {
+    const g = group(root, f.x, 0, f.z);
+    cylinder(g, 0, .36, 0, .1, .7, P.walnut); cylinder(g, 0, .03, 0, .4, .06, P.dark);
+    box(g, 0, .74, 0, 1.25, .07, 1.25, darkWood, .03);
+    box(g, 0, .785, 0, 1.02, .02, 1.02, '#2a1d15', .005);
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) box(g, -.4375 + i * .125, .8, -.4375 + j * .125, .125, .012, .125, (i + j) % 2 ? '#7a5236' : P.cream, 0);
+    const piece = (i, j, white, tall) => { const px = -.4375 + i * .125, pz = -.4375 + j * .125, col = white ? '#f3ebdd' : '#2a1d15'; cylinder(g, px, .82, pz, .042, .03, col); cylinder(g, px, .86 + (tall ? .03 : 0), pz, .022, tall ? .1 : .05, col, .034); sphere(g, px, tall ? .95 : .905, pz, .028, .028, .028, col); };
+    for (const [i, j, w, t] of [[0, 0, 0, 1], [3, 0, 0, 1], [4, 0, 0, 1], [7, 0, 0, 1], [1, 1, 0, 0], [2, 1, 0, 0], [5, 1, 0, 0], [6, 1, 0, 0], [3, 3, 0, 0], [4, 4, 1, 0], [2, 5, 1, 1], [1, 6, 1, 0], [5, 6, 1, 0], [6, 6, 1, 0], [0, 7, 1, 1], [4, 7, 1, 1], [7, 7, 1, 1]]) piece(i, j, w, t);
+  }
+  /* puesto de simulación: bastidor, baquet, volante, pedales y pantalla (mira al norte) */
+  let trackTex = null;
+  function trackTexture() {
+    if (trackTex) return trackTex;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 288; const x = c.getContext('2d');
+    const sky = x.createLinearGradient(0, 0, 0, 120); sky.addColorStop(0, '#7fb2df'); sky.addColorStop(1, '#d9ecf5'); x.fillStyle = sky; x.fillRect(0, 0, 512, 120);
+    x.fillStyle = '#4f8a3e'; x.fillRect(0, 110, 512, 178);
+    x.fillStyle = '#3d4045'; x.beginPath(); x.moveTo(180, 288); x.lineTo(240, 112); x.lineTo(272, 112); x.lineTo(332, 288); x.fill();
+    x.strokeStyle = '#efe5d5'; x.lineWidth = 3; x.setLineDash([16, 14]); x.beginPath(); x.moveTo(256, 288); x.lineTo(256, 114); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#c94f3a'; x.fillRect(236, 220, 40, 30); x.fillStyle = '#1d1f22'; x.fillRect(232, 244, 10, 10); x.fillRect(270, 244, 10, 10);
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(12, 12, 120, 34); x.fillStyle = '#f1d9a0'; x.font = '700 20px sans-serif'; x.fillText('VUELTA 1/3', 22, 36);
+    trackTex = new T.CanvasTexture(c); trackTex.colorSpace = T.SRGBColorSpace; return trackTex;
+  }
+  function rig3d(f) {
+    const g = group(root, f.x, 0, f.z), body = material('#24272c', .5), col = material(f.color, .55);
+    box(g, 0, .06, 0, 1.3, .1, 1.9, body, .03);
+    for (const sx of [-.55, .55]) box(g, sx, .2, 0, .08, .2, 1.8, metal);
+    box(g, 0, .35, .45, .62, .22, .62, col, .08);
+    const back = box(g, 0, .78, .78, .62, .78, .16, col, .08); back.rotation.x = -.18;
+    for (const sx of [-.28, .28]) box(g, sx, .55, .5, .1, .3, .55, col, .04);
+    box(g, 0, .6, -.3, .08, .7, .08, metal);
+    const wheel = new T.Mesh(new T.TorusGeometry(.17, .028, 8, 24), material('#141414', .6)); wheel.position.set(0, .98, -.28); wheel.rotation.x = -.5; wheel.castShadow = true; g.add(wheel);
+    box(g, 0, .15, -.62, .38, .08, .22, '#141414');
+    box(g, 0, .7, -.85, .08, 1, .08, metal);
+    box(g, 0, 1.3, -.88, 1.35, .74, .07, '#111316', .02);
+    const face = new T.Mesh(new T.PlaneGeometry(1.26, .66), new T.MeshBasicMaterial({ map: trackTexture(), toneMapped: false })); face.position.set(0, 1.3, -.84); g.add(face);
+  }
+  function bigScreen3d(f) {
+    box(root, f.x, 1.75, f.z, f.w + .12, 2.15, .1, '#111316', .03);
+    const face = new T.Mesh(new T.PlaneGeometry(f.w, 2), new T.MeshBasicMaterial({ map: trackTexture(), toneMapped: false })); face.position.set(f.x, 1.75, f.z + .06); root.add(face);
+    box(root, f.x, .3, f.z + .25, f.w * .6, .5, .4, '#24272c', .04);
+  }
+  furnish(0);
   // mamparas de vidrio de los despachos: perfiles de nogal (fusionados) y vidrio aparte, sin sombra
   const glass = new T.MeshStandardMaterial({ color: '#dcebe6', transparent: true, opacity: .2, roughness: .08, metalness: .1, depthWrite: false });
   const panes = [];
@@ -261,9 +329,56 @@ export function buildOffice(scene, world) {
   for (let c = 0; c < 2; c++) for (let r = 0; r < world.ROWS - 1; r++) plant(10.5 + c * 10, 9.5 + r * 8, r % 2 === 0);
   const entrance = world.spawn.x / 32;
   box(root, entrance, -.02, sizeZ + .5, 5.8, .2, 2, '#cbbb9f');
+  /* ---------- planta 1 · sala de juegos ---------- */
+  root = upper;
+  const ox = world.UPX || 0, up = world.floors && world.floors[1];
+  if (up) {
+    const sz = up.y1;
+    shell(ox, sz);
+    for (const x of [3.2, 8.2, 22.4, 27.6]) {
+      box(root, ox + x, 2.1, .94, 3.7, 2.5, .13, P.cream); box(root, ox + x, 2.1, 1.04, 3.48, 2.28, .07, sky);
+      for (const dx of [-1.72, 0, 1.72]) box(root, ox + x + dx, 2.1, 1.12, .055, 2.35, .09, P.walnut);
+      box(root, ox + x, 1.14, 1.13, 3.6, .055, .1, P.walnut);
+    }
+    const signMat = new T.MeshBasicMaterial({ map: textTexture('PLANTA 1 · SALA DE JUEGOS', { bg: '#3d3028', ink: '#f1d9a0', width: 1024, height: 120, size: 54 }), toneMapped: false });
+    box(root, ox + 16.5, 2.45, 1.04, 6.4, .8, .08, brass); box(root, ox + 16.5, 2.45, 1.1, 6.25, .7, .05, signMat);
+    const FLOOR = { poker: '#6e3034', chess: '#9a7350', race: '#3a3e45', hall: '#c4ab89' };
+    for (const R of Object.values(world.rooms)) {
+      if (!R.level) continue;
+      const x = R.rx, z = R.ry, centerX = x + R.w / 2;
+      box(root, centerX, .045, z + R.h / 2, R.w - .16, .045, R.h - .16, FLOOR[R.kind] || '#c4ab89', .025);
+      const sign = new T.MeshBasicMaterial({ map: textTexture(R.short.toUpperCase(), { width: 512, height: 80, size: 30 }) });
+      const label = new T.Mesh(new T.PlaneGeometry(3.6, .56), sign); label.rotation.x = -Math.PI / 2; label.position.set(centerX, .082, z + R.h + .55); root.add(label);
+      if (R.kind === 'poker') {
+        rug(x + 4, z + 3.2, 7.4, 4.6, '#7a3438', P.brass);
+        for (let i = 0; i < 3; i++) box(root, x + .5 + i, .5, z + .5, .96, .95, .8, '#3d2618');
+        box(root, x + 1.5, 1.02, z + .5, 3, .1, .95, wood);
+        for (let i = 0; i < 5; i++) cylinder(root, x + .3 + i * .6, 1.17, z + .4, .04, .2, [P.green, '#7a3438', P.brass, P.cream, '#5d6e52'][i]);
+        shelf(x + 5, z + .48, 1.75, 2); plant(x + 7.5, z + .5); plant(x + .5, z + 5.5, false); plant(x + 7.5, z + 5.5, false);
+      } else if (R.kind === 'chess') {
+        rug(x + 4, z + 3.4, 5.8, 4.6, '#4f3b2d', P.cream);
+        shelf(x + 1, z + .48, 1.75, 2.1); shelf(x + 7, z + .48, 1.75, 2.1); lamp(x + 3.5, z + .6);
+        armchair(x + .6, z + 3.5, Math.PI / 2, '#6b4a2f'); armchair(x + 7.4, z + 3.5, -Math.PI / 2, '#6b4a2f');
+        plant(x + .5, z + 5.5); plant(x + 7.5, z + 5.5, false);
+      } else if (R.kind === 'race') {
+        box(root, x + 7.5, .6, z + .5, .7, 1.2, .7, P.cream); plant(x + .5, z + 5.5); plant(x + 7.5, z + 5.5, false);
+      } else if (R.kind === 'hall') {
+        for (let i = 0; i < 3; i++) box(root, x + 11.5 + i, .5, z + .5, .96, .95, .8, P.green);
+        box(root, x + 12.5, 1.02, z + .5, 3, .1, .95, wood);
+        box(root, x + 14.5, .6, z + .5, .72, 1.2, .72, '#4d5145'); box(root, x + 15.5, .92, z + .5, .8, 1.8, .8, P.cream);
+        shelf(x + 20, z + .48, 1.75, 1.6); lamp(x + 17.5, z + .6);
+        plant(x + .5, z + 5.5); plant(x + 25.5, z + .5); plant(x + 22.5, z + .5, false); plant(x + 9.5, z + .5, false);
+        box(root, x + 14.5, .085, z + 4, 13, .03, 3.6, '#d1bea1');
+      }
+    }
+    furnish(1);
+    for (let c = 0; c < 2; c++) plant(ox + 10.5 + c * 10, 9.5, true);
+  }
+  root = ground;
   // Static details are merged before the live screens (redrawn every few frames) join the scene.
   const animated = [];
   for (const s of screens) { const f = s.face; f.updateWorldMatrix(true, false); f.matrixWorld.decompose(f.position, f.quaternion, f.scale); f.removeFromParent(); animated.push(f); }
-  mergeStatic(root); animated.forEach(f => scene.add(f)); panes.forEach(p => scene.add(p));
-  return { screens, root };
+  mergeStatic(ground); mergeStatic(upper); animated.forEach(f => scene.add(f)); panes.forEach(p => scene.add(p));
+  // lo que va suelto en la escena (pantallas vivas y vidrios) pertenece a la planta baja
+  return { screens, root: ground, floors: [ground, upper], groundExtras: animated.concat(panes) };
 }

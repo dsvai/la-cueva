@@ -65,7 +65,7 @@ const NEXT_SERVER_MD = `## Informe de la Fase 4 (backend)
 
 const NEXT_MD = `## Informe de esta entrega
 
-**1. Implementado de verdad:** identidad de The Cave con el logotipo oficial; oficina isométrica 3D con 13 espacios, incluida una sala de póker jugable (Texas Hold'em con fichas ficticias) y personajes editables, incluido Marco, mánager de alianzas y eventos; navegación con WASD o flechas, joystick en móvil, ratón, zoom y directorio; chat real con todos los agentes (Markdown, código, adjuntos, herramientas, historial por proyecto); proyectos; orquestador con planes, tareas, colaboración, aprobaciones y límites; memoria operativa y normativa; fichas editables y contrataciones; panel de dirección con actividad y consumo reales; tareas programadas.
+**1. Implementado de verdad:** identidad de The Cave con el logotipo oficial; oficina isométrica 3D en dos plantas, con una sala de juegos en la planta 1 (póker Texas Hold'em con fichas ficticias, ajedrez y simulador de carreras de dos puestos, todo sin IA ni dinero real) y personajes editables, incluido Marco, mánager de alianzas y eventos; navegación con WASD o flechas, joystick en móvil, ratón, zoom y directorio; chat real con todos los agentes (Markdown, código, adjuntos, herramientas, historial por proyecto); proyectos; orquestador con planes, tareas, colaboración, aprobaciones y límites; memoria operativa y normativa; fichas editables y contrataciones; panel de dirección con actividad y consumo reales; tareas programadas.
 
 **2. Cómo probarlo:** abre el chat de Daniel (botón abajo a la derecha) y pídele, por ejemplo, *«Crea un proyecto para mi tienda de gorras y prepara con Alex, Mia y Clara una propuesta de tienda Shopify»*. Verás el plan en el chat; apruébalo y observa en la oficina quién trabaja. El resultado llega como informe de Daniel y como entregables descargables.
 
@@ -82,7 +82,7 @@ const NEXT_MD = `## Informe de esta entrega
   const logo = new Image(); logo.onload = () => { World.setLogo(logo); View.rebuildStatic(); }; logo.src = LOGO_SRC;
   View.init($('#world'), { statusOf: id => Orch.agentStatus(id), onSelect: UI.onSelect, onOpenChat: id => ChatUI.open(id) });
   UI.header();
-  PokerRoom.init();
+  Games.init();
   View.setAgents(Roster.enabled());
   Bus.on('view:hover', UI.onHover);
   let pf = 0; Bus.on('view:frame', () => { if (++pf % 3 === 0) UI.placeSel(); });

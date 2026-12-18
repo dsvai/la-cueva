@@ -2,6 +2,7 @@ import * as T from 'three';
 import { buildOffice } from './office.js';
 import { character, poseCharacter, disposeCharacter } from './characters.js';
 import { studioCamera, updateCamera, groundPoint, projectPoint, screenDirection, fitOffice } from './camera.js';
+import { createRace3D } from './race.js';
 
 const states = { idle: ['Disponible', '#64835a'], working: ['Trabajando', '#ac7d2e'], collab: ['Colaborando', '#4d827a'], waiting: ['Esperando', '#8b6e9e'], stopped: ['Requiere atención', '#a85c45'] };
 let active = null;
@@ -144,13 +145,25 @@ function create(canvas, world, callbacks) {
     b.style.transform = `translate(${labelX.toFixed(1)}px,${labelY.toFixed(1)}px) translate(-50%,-100%)`;
     b.classList.toggle('selected', selected); b.classList.toggle('me', me);
   }
-  function render(cam, ents, player, selected, hover, showNames, reduced, now) {
+  /* planta visible: se ocultan la otra planta y quien esté en ella; la luz principal sigue a la planta */
+  let level = 0;
+  const levelOf = x => (world.UPX && x >= world.UPX * 32 ? 1 : 0);
+  function setLevel(l) {
+    if (l === level) return; level = l;
+    (office.floors || []).forEach((g, i) => { g.visible = i === l; });
+    for (const m of office.groundExtras || []) m.visible = l === 0;
+    const ox = l ? (world.UPX || 0) : 0; key.position.set(-7 + ox, 24, 2); key.target.position.set(16 + ox, 0, l ? 10 : 18); key.target.updateMatrixWorld();
+  }
+  function render(cam, ents, player, selected, hover, showNames, reduced, now, floor) {
     if (lost || document.hidden) return;
+    setLevel(floor || 0);
     updateCamera(camera, width, height, cam);
     const all = [...ents.values(), ...(player ? [player] : [])], keep = new Set(all.map(e => e.id));
     for (const [id, m] of models) if (!keep.has(id)) { disposeCharacter(m); models.delete(id); labels.get(id)?.remove(); labels.delete(id); }
     for (const e of all) {
       const m = syncModel(e); m.root.position.set(e.x / 32, .075, e.y / 32);
+      m.root.visible = levelOf(e.x) === level;
+      if (!m.root.visible) { const b = labels.get(e.id); if (b) b.hidden = true; continue; }
       poseCharacter(m, e, reduced);
       m.ring.visible = e.id === selected || e.id === hover || e === player;
       m.ring.material.color.set(e === player ? '#b29a7d' : '#344c3d');
@@ -173,7 +186,7 @@ function create(canvas, world, callbacks) {
   function screenToWorld(x, y, cam) { updateCamera(camera, width, height, cam); return groundPoint(camera, width, height, x, y) || { x: cam.x, y: cam.y }; }
   function pick(x, y) {
     ray.setFromCamera({ x: x / width * 2 - 1, y: 1 - y / height * 2 }, camera);
-    const candidates = [...models].filter(([id]) => id !== '__me').map(([, m]) => m.root);
+    const candidates = [...models].filter(([id, m]) => id !== '__me' && m.root.visible).map(([, m]) => m.root);
     for (const hit of ray.intersectObjects(candidates, true)) {
       let o = hit.object;
       while (o && !o.userData.agentId) o = o.parent;
@@ -218,8 +231,9 @@ function create(canvas, world, callbacks) {
     if (!full) { if (portraits.size >= 100) portraits.delete(portraits.keys().next().value); portraits.set(id, c); }
     return c;
   }
-  active = { resize, render, pick, screenToWorld, project: (x, y, e) => projectPoint(camera, width, height, x, y, e), direction: screenDirection, overview: () => fitOffice(width, height, world), portrait };
+  active = { resize, render, pick, screenToWorld, project: (x, y, e) => projectPoint(camera, width, height, x, y, e), direction: screenDirection, overview: l => fitOffice(width, height, (world.floors && world.floors[l || 0]) || { x0: 0, y0: 0, x1: world.W, y1: world.H }), portrait };
   return active;
 }
 
 window.LC_STUDIO = { create, portrait: (...args) => active?.portrait(...args) || null };
+window.LC_RACE3D = { create: createRace3D };

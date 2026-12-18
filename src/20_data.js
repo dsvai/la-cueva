@@ -16,12 +16,17 @@ const ROOMS = {
   ATC:    { name: 'Atención al Cliente y Operaciones', short: 'Atención y Ops', floor: ['tile', '#ddd1bd'], wall: '#ad6c62', accent: '#efb2a8', desk: '#b48a63', chair: '#7d433b', kind: 'dept' },
   AUTO:   { name: 'Automatización e IA',              short: 'Automatización', floor: ['metal', '#3a3f48'], wall: '#474b86', accent: '#6ec6d9', desk: '#2f3238', chair: '#2c2f5a', kind: 'dept' },
   DEV:    { name: 'Desarrollo y eCommerce',           short: 'Desarrollo',    floor: ['tile', '#b7bfb1'], wall: '#3c7571', accent: '#86d0c4', desk: '#5b4a3c', chair: '#24504c', kind: 'dept' },
-  POKER:  { name: 'Sala de póker',                   short: 'Sala de póker', floor: ['carpet', '#5b2a2c'], wall: '#3d3028', accent: '#c9a96a', desk: '#5a3d28', chair: '#2c1d16', kind: 'poker' },
-  RECEP:  { name: 'Recepción',                        short: 'Recepción',     floor: ['flag', '#bca98a'], wall: '#8a775f', accent: BR.sand, desk: '#d9cbb2', chair: '#3d3028', kind: 'recep' }
+  RECEP:  { name: 'Recepción',                        short: 'Recepción',     floor: ['flag', '#bca98a'], wall: '#8a775f', accent: BR.sand, desk: '#d9cbb2', chair: '#3d3028', kind: 'recep' },
+  // planta 1 · sala de juegos (solo para ti: los agentes trabajan abajo)
+  POKER:  { name: 'Sala de póker',                   short: 'Póker',         floor: ['carpet', '#5b2a2c'], wall: '#3d3028', accent: '#c9a96a', desk: '#5a3d28', chair: '#2c1d16', kind: 'poker', level: 1 },
+  CHESS:  { name: 'Sala de ajedrez',                 short: 'Ajedrez',       floor: ['wood', '#8a6442'],   wall: '#4f3b2d', accent: '#efe5d5', desk: '#5a3d28', chair: '#3d3028', kind: 'chess', level: 1 },
+  RACE:   { name: 'Simulador de carreras',           short: 'Carreras',      floor: ['metal', '#33373d'],  wall: '#2b2f36', accent: '#c94f3a', desk: '#2f3238', chair: '#1f2226', kind: 'race', level: 1 },
+  HALL:   { name: 'Vestíbulo de la planta 1',        short: 'Planta 1 · Sala de juegos', floor: ['wood', '#9c7550'], wall: '#c3ad8a', accent: BR.forest, desk: '#8d6a4a', chair: '#344c3d', kind: 'hall', level: 1 }
 };
-/* planta: [espacio, columnas que ocupa]. Daniel tiene el despacho grande de la esquina y Marco el segundo, independiente.
-   La sala de póker ocupa una franja entera antes de la zona común. */
-const ROOM_GRID = [[['DIR', 2], ['MARCO', 1]], [['MKT', 1], ['CONT', 1], ['DIS', 1]], [['VENT', 1], ['MEET', 1], ['PAID', 1]], [['ATC', 1], ['AUTO', 1], ['DEV', 1]], [['POKER', 3]], [['LOUNGE', 2], ['RECEP', 1]]];
+/* planta: [espacio, columnas que ocupa]. Daniel tiene el despacho grande de la esquina y Marco el segundo, independiente. */
+const ROOM_GRID = [[['DIR', 2], ['MARCO', 1]], [['MKT', 1], ['CONT', 1], ['DIS', 1]], [['VENT', 1], ['MEET', 1], ['PAID', 1]], [['ATC', 1], ['AUTO', 1], ['DEV', 1]], [['LOUNGE', 2], ['RECEP', 1]]];
+/* planta 1: sala de juegos con póker, ajedrez y simulador de carreras; se sube por la escalera de la zona común */
+const UP_GRID = [[['POKER', 1], ['CHESS', 1], ['RACE', 1]], [['HALL', 3]]];
 const DEPT_IDS = ['DEV', 'DIS', 'PAID', 'CONT', 'MKT', 'AUTO', 'VENT', 'ATC'];
 const DEPT_NAMES = { DIR: 'Dirección', DEV: 'Desarrollo y eCommerce', DIS: 'Diseño y Creatividad', PAID: 'Paid Media', CONT: 'Contenido y Copywriting', MKT: 'Marketing y Estrategia', AUTO: 'Automatización e IA', VENT: 'Ventas y Crecimiento', ATC: 'Atención al Cliente y Operaciones' };
 

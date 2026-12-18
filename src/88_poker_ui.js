@@ -570,7 +570,7 @@ const PokerUI = (() => {
 
   function open() {
     const r = ensure();
-    try { Bus.emit('ui:overlay'); } catch (e) { }
+    try { Games.opened('poker'); } catch (e) { }
     r.classList.add('open');
     if (tbl) { render(); if (tbl.toAct > 0) step(); else if (tbl.toAct < 0 && tbl.seats[0].stack > 0) { clearTimeout(autoNext); autoNext = setTimeout(() => { if (r.classList.contains('open') && tbl && lastHand === tbl.handNo) deal(); }, 2000); } }
     else lobby();
@@ -580,35 +580,10 @@ const PokerUI = (() => {
   function close() {
     if (!root) return;
     clearTimeout(timer); clearTimeout(autoNext);
+    const was = root.classList.contains('open');
     root.classList.remove('open');
-    const c = document.getElementById('world'); if (c) c.focus();
+    if (was) try { Games.closed('poker'); } catch (e) { }
   }
   const isOpen = () => !!(root && root.classList.contains('open'));
   return { open, close, isOpen, get table() { return tbl; }, get bank() { return data.bank; } };
-})();
-
-/* invitación al entrar en la sala de póker de la oficina */
-const PokerRoom = (() => {
-  let card = null, inside = false;
-  function init() {
-    const stage = document.getElementById('stage'); if (!stage || !World.rooms.POKER) return;
-    card = document.createElement('div'); card.id = 'pk-invite'; card.hidden = true;
-    card.innerHTML = '<div><b>Sala de póker</b><small>Mesa de Texas Hold\'em · fichas ficticias</small></div><button type="button" class="btn sm">Jugar</button>';
-    card.querySelector('button').onclick = () => PokerUI.open();
-    stage.append(card);
-    const st = document.createElement('style');
-    st.textContent = '#pk-invite{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:14px;background:linear-gradient(#2c211b,#1b1410);color:#efe5d5;border:1.5px solid #c9a96a;border-radius:14px;padding:10px 12px 10px 16px;box-shadow:0 12px 30px rgba(0,0,0,.5)}#pk-invite b{display:block;font-family:var(--f-display);color:#f1d9a0}#pk-invite small{color:#cdbb9f;font-size:12px}#pk-invite .btn{background:#c79a4b;color:#20160f;border-color:#9c7430;font-weight:700}@media (max-width:760px){#pk-invite{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}';
-    document.head.append(st);
-    const hud = document.querySelector('#stage .hud');
-    if (hud) { const b = document.createElement('button'); b.className = 'hb'; b.id = 'z-poker'; b.type = 'button'; b.setAttribute('aria-label', 'Abrir la sala de póker'); b.title = 'Sala de póker'; b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'; b.onclick = () => PokerUI.open(); hud.append(b); }
-    let f = 0;
-    Bus.on('view:frame', () => {
-      if (++f % 10) return;
-      const p = View._player && View._player(); if (!p) return;
-      const now = World.roomOf(p.x, p.y) === 'POKER';
-      if (now !== inside) { inside = now; card.hidden = !now || PokerUI.isOpen(); }
-    });
-    window.addEventListener('keydown', e => { if (inside && !PokerUI.isOpen() && (e.key === 'p' || e.key === 'P') && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) PokerUI.open(); });
-  }
-  return { init };
 })();

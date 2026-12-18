@@ -175,6 +175,77 @@ const Props = (() => {
       return { c, ax: 0, ay: H };
     });
   }
+  /* escalera entre plantas (2×2 baldosas, se pisa): 'up' sube hacia el norte, 'down' baja al hueco */
+  function stairs(dir) {
+    return memo('stairs' + dir, () => {
+      const W = 64, H = 64; const [c, x] = cvs(W, H), g = new Pen(x);
+      g.r(2, 2, W - 4, H - 2, SH);
+      const n = 7, top = 2, step = (H - top - 2) / n;
+      for (let i = 0; i < n; i++) {
+        const y = Math.round(top + i * step), k = dir === 'up' ? i / n : 1 - i / n;     // 'up': más claro arriba; 'down': se oscurece hacia el hueco
+        const tread = shade('#b48a5f', dir === 'up' ? .18 - k * .25 : -.55 + (1 - k) * .55);
+        g.r(8, y, W - 16, Math.ceil(step), tread);
+        g.r(8, y, W - 16, 1, shade(tread, .25));
+        g.r(8, y + Math.ceil(step) - 2, W - 16, 2, shade(tread, -.35));
+      }
+      // zancas y barandillas
+      for (const sx of [2, W - 8]) { g.r(sx, 0, 6, H, '#5a3d28'); g.r(sx + 1, 0, 1, H, '#7a5236'); g.r(sx + 2, 2, 2, H - 4, '#3d2618'); }
+      if (dir === 'down') { g.r(8, 0, W - 16, 4, '#2a1d15'); }
+      else { x.fillStyle = 'rgba(239,229,213,.55)'; x.beginPath(); x.moveTo(W / 2, 20); x.lineTo(W / 2 - 7, 30); x.lineTo(W / 2 + 7, 30); x.closePath(); x.fill(); g.r(W / 2 - 2, 30, 4, 10, 'rgba(239,229,213,.55)'); }
+      Pen.outline(x, W, H, OUT);
+      return { c, ax: 0, ay: H };
+    });
+  }
+  /* mesa de ajedrez (2×2): tablero de 8×8 y algunas piezas */
+  function chessTable() {
+    return memo('chessTable', () => {
+      const W = 64, D = 64, H = D + 10; const [c, x] = cvs(W, H), g = new Pen(x);
+      g.r(14, H - 8, W - 28, 6, SH);
+      g.r(W / 2 - 5, 34, 10, H - 40, '#3d2618');
+      g.r(W / 2 - 12, H - 8, 24, 4, '#2a1d15');
+      g.rr(6, 10, W - 12, 34, 4, '#3d2618'); g.rr(6, 8, W - 12, 34, 4, '#6b4a2f'); g.r(8, 9, W - 16, 1, '#8a6442');
+      const bx = 16, by = 12, sq = 4;
+      g.r(bx - 2, by - 2, sq * 8 + 4, sq * 8 * .75 + 4, '#2a1d15');
+      for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) g.r(bx + i * sq, by + j * 3, sq, 3, (i + j) % 2 ? '#7a5236' : '#efe5d5');
+      for (const [i, j, w] of [[1, 0, 0], [3, 0, 0], [4, 0, 0], [6, 0, 0], [2, 1, 0], [5, 1, 0], [3, 3, 0], [1, 7, 1], [4, 7, 1], [6, 7, 1], [3, 6, 1], [5, 6, 1], [4, 4, 1]]) { const px = bx + i * sq + 1, py = by + j * 3 - 2; g.r(px, py, 2, 3, w ? '#f6efe2' : '#241811'); g.p(px, py - 1, w ? '#f6efe2' : '#241811'); }
+      Pen.outline(x, W, H, OUT);
+      return { c, ax: 0, ay: H };
+    });
+  }
+  /* puesto de simulación (2×2): asiento baquet, volante, pedales y pantalla */
+  function raceRig(col) {
+    return memo('rig' + col, () => {
+      const W = 64, H = 88; const [c, x] = cvs(W, H), g = new Pen(x);
+      g.r(8, H - 10, W - 16, 8, SH);
+      // bastidor
+      g.r(12, 34, W - 24, H - 40, '#24272c'); g.r(14, 36, W - 28, H - 44, '#33373d');
+      // pantalla sobre su soporte
+      g.r(W / 2 - 2, 18, 4, 20, '#1f2226');
+      g.r(6, 2, W - 12, 22, '#15171a'); g.r(8, 4, W - 16, 18, '#1d3b5a');
+      g.r(8, 15, W - 16, 7, '#2f6e3e'); g.r(18, 13, W - 36, 3, '#5d6168'); g.r(W / 2 - 1, 11, 2, 3, col);
+      // volante y pedales
+      g.r(W / 2 - 9, 40, 18, 4, '#111'); g.r(W / 2 - 10, 38, 3, 8, '#111'); g.r(W / 2 + 7, 38, 3, 8, '#111'); g.r(W / 2 - 2, 41, 4, 2, col);
+      // asiento baquet
+      g.rr(W / 2 - 13, 52, 26, 30, 5, shade(col, -.35)); g.rr(W / 2 - 11, 54, 22, 26, 4, col); g.r(W / 2 - 7, 56, 14, 18, shade(col, .12)); g.r(W / 2 - 1, 56, 2, 18, '#111');
+      Pen.outline(x, W, H, OUT);
+      return { c, ax: 0, ay: H };
+    });
+  }
+  /* gran pantalla de pared con el circuito (w baldosas) */
+  function bigScreen(w) {
+    return memo('bigScreen' + w, () => {
+      const W = w * 32, H = 60; const [c, x] = cvs(W, H), g = new Pen(x);
+      g.r(6, H - 6, W - 12, 5, SH);
+      g.r(10, H - 16, W - 20, 12, '#24272c'); g.r(12, H - 15, W - 24, 1, '#3d4148');
+      g.r(4, 0, W - 8, H - 20, '#111316'); g.r(7, 3, W - 14, H - 26, '#1d3b5a');
+      g.r(7, 3 + (H - 26) * .45, W - 14, (H - 26) * .55, '#2f6e3e');
+      x.strokeStyle = '#5d6168'; x.lineWidth = 4; x.beginPath(); x.ellipse(W / 2, 3 + (H - 26) * .62, W * .32, (H - 26) * .26, 0, 0, Math.PI * 2); x.stroke();
+      x.strokeStyle = '#efe5d5'; x.lineWidth = 1; x.beginPath(); x.moveTo(W / 2, 3 + (H - 26) * .36 - 2); x.lineTo(W / 2, 3 + (H - 26) * .36 + 6); x.stroke();
+      g.r(W / 2 - W * .32 - 2, 3 + (H - 26) * .55, 4, 3, '#c94f3a'); g.r(W / 2 + W * .2, 3 + (H - 26) * .8, 4, 3, '#efe5d5');
+      Pen.outline(x, W, H, OUT);
+      return { c, ax: 0, ay: H };
+    });
+  }
   function box(w, h, kind, col) {   // objetos genéricos de 1 baldosa
     return memo('obj' + kind + col + w + h, () => {
       const W = w * 32, H = h; const [c, x] = cvs(W, H), g = new Pen(x);
@@ -292,5 +363,5 @@ const Props = (() => {
       }
     }
   }
-  return { desk, chair, plant, shelf, sofa, table, pokerTable, box, reception, wallDecor, meetChair };
+  return { desk, chair, plant, shelf, sofa, table, pokerTable, stairs, chessTable, raceRig, bigScreen, box, reception, wallDecor, meetChair };
 })();

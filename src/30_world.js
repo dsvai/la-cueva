@@ -1,20 +1,31 @@
 /* ============================================================
-   LA CUEVA · planta única y concentrada: arriba los despachos de Daniel (el grande,
-   en la esquina) y de Marco; en medio las islas de trabajo con la sala de reuniones
-   en el centro; abajo la zona común y la recepción. Los despachos tienen mamparas
-   y puerta; el resto de espacios se distingue por su suelo, su borde y su rótulo.
+   LA CUEVA · planta baja: arriba los despachos de Daniel (el grande, en la esquina)
+   y de Marco; en medio las islas de trabajo con la sala de reuniones en el centro;
+   abajo la zona común y la recepción. Los despachos tienen mamparas y puerta; el
+   resto de espacios se distingue por su suelo, su borde y su rótulo.
+   Planta 1 (sala de juegos): póker, ajedrez y simulador de carreras. Comparte la
+   rejilla con la planta baja, a la derecha y sin conexión a pie: se sube y se baja
+   por las escaleras (zona común ↔ vestíbulo). Las vistas solo enseñan la planta
+   en la que estás.
    ============================================================ */
 const World = (() => {
   const ZW = 8, ZH = 6, GAP = 2, M = 2;                // zona 8×6, pasillos de 2, márgenes de 2
   const TOP = 3;                                        // muro norte: 1 remate + 2 de cara
-  const W = M * 2 + ZW * 3 + GAP * 2 + 1;               // 33
+  const W0 = M * 2 + ZW * 3 + GAP * 2 + 1;              // 33: ancho de cada planta
   const ROWS = ROOM_GRID.length;                        // despachos, 3 filas de islas y franja de servicios
   const yBottomWall = TOP + ROWS * ZH + (ROWS - 1) * GAP + 1;
-  const H = yBottomWall + 3;                            // porche de entrada
+  const H0 = yBottomWall + 3;                           // porche de entrada
+  const UPX = W0 + 4;                                   // la planta 1 empieza aquí (columna de la rejilla)
+  const UROWS = UP_GRID.length, uBottomWall = TOP + UROWS * ZH + (UROWS - 1) * GAP + 1;
+  const W = UPX + W0, H = Math.max(H0, uBottomWall + 2);
+  const floors = [
+    { id: 0, name: 'Planta baja', short: 'Oficina', x0: 0, y0: 0, x1: W0, y1: H0 },
+    { id: 1, name: 'Planta 1 · Sala de juegos', short: 'Sala de juegos', x0: UPX, y0: 0, x1: UPX + W0, y1: uBottomWall + 1 }
+  ];
   const T = { ROCK: 0, FLOOR: 1, COR: 2, CAP: 3, FACE: 4, PORCH: 5 };
-  const tt = new Uint8Array(W * H), blocked = new Uint8Array(W * H), roomAt = new Array(W * H).fill(null);
+  const tt = new Uint8Array(W * H), blocked = new Uint8Array(W * H).fill(1), noAgent = new Uint8Array(W * H), roomAt = new Array(W * H).fill(null);
   const rooms = {}, objects = [], stations = {}, pois = { coffee: [], wait: [] }, lights = [], clocks = [], wallItems = [];
-  const walls = [], furniture = [];                    // mamparas de los despachos y asientos de la zona común (los usa también la vista 3D)
+  const walls = [], furniture = [], stairs = [], games = [];   // + escaleras entre plantas y puestos de juego de la planta 1                    // mamparas de los despachos y asientos de la zona común (los usa también la vista 3D)
   const idx = (x, y) => y * W + x;
   const setT = (x, y, t, room) => { if (x < 0 || y < 0 || x >= W || y >= H) return; tt[idx(x, y)] = t; roomAt[idx(x, y)] = room || null; blocked[idx(x, y)] = (t === T.FLOOR || t === T.COR || t === T.PORCH) ? 0 : 1; };
   const free0 = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !blocked[idx(x, y)];
@@ -22,17 +33,22 @@ const World = (() => {
   const block = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < W && j < H) blocked[idx(i, j)] = 1; };
 
   /* ---------- trazado ---------- */
-  // suelo general (pasillos) dentro del edificio
-  for (let y = 3; y < yBottomWall; y++) for (let x = 1; x < W - 1; x++) setT(x, y, T.COR, 'COR');
-  // muro exterior: norte con cara alta, resto solo remate
-  for (let x = 0; x < W; x++) { setT(x, 0, T.CAP, 'OUT'); setT(x, 1, T.FACE, 'OUT'); setT(x, 2, T.FACE, 'OUT'); setT(x, yBottomWall, T.CAP, 'OUT'); }
-  for (let y = 0; y <= yBottomWall; y++) { setT(0, y, T.CAP, 'OUT'); setT(W - 1, y, T.CAP, 'OUT'); }
-  ROOM_GRID.forEach((row, r) => { let c = 0; row.forEach(([id, span]) => {
-    const rx = M + c * (ZW + GAP), ry = TOP + r * (ZH + GAP), w = ZW * span + GAP * (span - 1);
-    rooms[id] = Object.assign({ id, rx, ry, r, c, span, w, h: ZH, ix0: rx, iy0: ry, cx: (rx + w / 2) * TILE, cy: (ry + ZH / 2) * TILE }, ROOMS[id]);
-    for (let y = ry; y < ry + ZH; y++) for (let x = rx; x < rx + w; x++) setT(x, y, T.FLOOR, id);
-    c += span;
-  }); });
+  // cada planta: suelo general (pasillos), muro norte con cara alta, resto solo remate y sus espacios
+  function shell(ox, bottom) {
+    for (let y = 3; y < bottom; y++) for (let x = ox + 1; x < ox + W0 - 1; x++) setT(x, y, T.COR, 'COR');
+    for (let x = ox; x < ox + W0; x++) { setT(x, 0, T.CAP, 'OUT'); setT(x, 1, T.FACE, 'OUT'); setT(x, 2, T.FACE, 'OUT'); setT(x, bottom, T.CAP, 'OUT'); }
+    for (let y = 0; y <= bottom; y++) { setT(ox, y, T.CAP, 'OUT'); setT(ox + W0 - 1, y, T.CAP, 'OUT'); }
+  }
+  function lay(grid, ox, level) {
+    grid.forEach((row, r) => { let c = 0; row.forEach(([id, span]) => {
+      const rx = ox + M + c * (ZW + GAP), ry = TOP + r * (ZH + GAP), w = ZW * span + GAP * (span - 1);
+      rooms[id] = Object.assign({ id, rx, ry, r, c, span, w, h: ZH, ix0: rx, iy0: ry, cx: (rx + w / 2) * TILE, cy: (ry + ZH / 2) * TILE, level }, ROOMS[id]);
+      for (let y = ry; y < ry + ZH; y++) for (let x = rx; x < rx + w; x++) setT(x, y, T.FLOOR, id);
+      c += span;
+    }); });
+  }
+  shell(0, yBottomWall); lay(ROOM_GRID, 0, 0);
+  shell(UPX, uBottomWall); lay(UP_GRID, UPX, 1);
   // entrada por la recepción
   const RC = rooms.RECEP, entX = RC.rx + 3;
   setT(entX, yBottomWall, T.PORCH, 'OUT'); setT(entX + 1, yBottomWall, T.PORCH, 'OUT');
@@ -157,33 +173,76 @@ const World = (() => {
       put(Props.shelf({ w: 2, seed: 32 }), R.ix0 + 14, R.iy0 + 0, 2, 1, { room: id });
       plantAt(R, 12, 0, 'tall'); plantAt(R, 17, 0);
       box(R, 5, 0, 54, 'lamp', '#e6d3a6'); lights.push({ x: (R.ix0 + 5.5) * TILE, y: (R.iy0 + 0.3) * TILE, r: 80, c: '#ffd9a0', a: .2 });
+      // escalera a la planta 1 (sala de juegos)
+      put(Props.stairs('up'), R.ix0 + 8, R.iy0 + 0, 2, 2, { room: id, noBlock: true, bias: -70 });
+      stairs.push({ id: 'down-bottom', level: 0, tx: R.ix0 + 8, ty: R.iy0 + 0, w: 2, h: 2, to: 'up-top', arrive: { x: (R.ix0 + 9) * TILE, y: (R.iy0 + 2.7) * TILE, dir: 'S' } });
+      furniture.push({ type: 'stairs', dir: 'up', x: R.rx + 9, z: R.ry + 1, room: id });
     } else if (R.kind === 'poker') {
-      // tres mesas de Texas Hold'em (la central, más grande, es la de la partida), barra al fondo y luz cálida sobre cada mesa
+      // una sola mesa de Texas Hold'em con seis sillas, barra al fondo y luz cálida
       const ch = Props.chair(R.chair);
-      const tables = [[2, 4, 4], [11, 6, 6], [22, 4, 4]];
-      for (const [ix, w, seats] of tables) {
-        put(Props.pokerTable(w, 2, { seats, cards: ix === 11 ? 5 : 3 }), R.ix0 + ix, R.iy0 + 2, w, 2, { room: id });
-        for (let i = 0; i < w; i++) {
-          if (w === 4 && (i === 0 || i === 3)) continue;
-          const gx = (R.ix0 + ix + i) * TILE + 16;
-          const gyN = (R.iy0 + 2) * TILE - 4; objects.push({ spr: ch.tall, x: gx - ch.tall.ax, y: gyN - 6 - ch.tall.ay, key: gyN - 8, kind: 'chair', room: id }); block(R.ix0 + ix + i, R.iy0 + 1, 1, 1);
-          const gyS = (R.iy0 + 5) * TILE - 7; objects.push({ spr: ch.seat, x: gx - ch.seat.ax, y: gyS - ch.seat.ay, key: gyS - 6, kind: 'chair', room: id }); objects.push({ spr: ch.back, x: gx - ch.back.ax, y: gyS - 3 - ch.back.ay, key: gyS + 3, kind: 'chair', room: id }); block(R.ix0 + ix + i, R.iy0 + 4, 1, 1);
-        }
-        lights.push({ x: (R.ix0 + ix + w / 2) * TILE, y: (R.iy0 + 3) * TILE, r: w * 18, c: '#ffd9a0', a: .22 });
-        furniture.push({ type: 'poker', x: R.rx + ix + w / 2, z: R.ry + 3, w: w - .2, d: 1.9, seats, main: ix === 11, room: id });
+      put(Props.pokerTable(6, 2, { seats: 6, cards: 5 }), R.ix0 + 1, R.iy0 + 2, 6, 2, { room: id });
+      for (const k of [0, 1, 2]) {
+        const gx = (R.ix0 + 1) * TILE + 32 + k * 64;
+        const gyN = (R.iy0 + 2) * TILE - 4; objects.push({ spr: ch.tall, x: gx - ch.tall.ax, y: gyN - 6 - ch.tall.ay, key: gyN - 8, kind: 'chair', room: id });
+        const gyS = (R.iy0 + 5) * TILE - 7; objects.push({ spr: ch.seat, x: gx - ch.seat.ax, y: gyS - ch.seat.ay, key: gyS - 6, kind: 'chair', room: id }); objects.push({ spr: ch.back, x: gx - ch.back.ax, y: gyS - 3 - ch.back.ay, key: gyS + 3, kind: 'chair', room: id });
       }
-      put(Props.box(3, 40, 'counter'), R.ix0 + 8, R.iy0 + 0, 3, 1, { room: id });
-      box(R, 11, 0, 58, 'fridge', '#5a3d28');
-      put(Props.shelf({ w: 2, seed: 41, wood: '#5a3d28' }), R.ix0 + 15, R.iy0 + 0, 2, 1, { room: id });
-      box(R, 17, 0, 54, 'lamp', '#e6d3a6');
-      plantAt(R, 0, 0, 'tall'); plantAt(R, 27, 0, 'tall'); plantAt(R, 6, 0); plantAt(R, 20, 0);
-      R.table = { tx: R.ix0 + 14, ty: R.iy0 + 5 };          // donde se sienta Daniel a jugar (para la vista y la invitación)
+      block(R.ix0 + 1, R.iy0 + 1, 6, 1); block(R.ix0 + 1, R.iy0 + 4, 6, 1);
+      lights.push({ x: (R.ix0 + 4) * TILE, y: (R.iy0 + 3) * TILE, r: 110, c: '#ffd9a0', a: .24 });
+      furniture.push({ type: 'poker', x: R.rx + 4, z: R.ry + 3, w: 5.8, d: 1.9, seats: 6, main: true, room: id });
+      put(Props.box(3, 40, 'counter'), R.ix0 + 0, R.iy0 + 0, 3, 1, { room: id });
+      put(Props.shelf({ w: 2, seed: 41, wood: '#5a3d28' }), R.ix0 + 4, R.iy0 + 0, 2, 1, { room: id });
+      plantAt(R, 7, 0, 'tall'); plantAt(R, 0, 5); plantAt(R, 7, 5);
+      games.push({ id: 'poker', room: id, x: (R.ix0 + 4) * TILE, y: (R.iy0 + 3) * TILE, r: 150, label: 'Mesa de póker', hint: 'Texas Hold\'em · fichas ficticias' });
+    } else if (R.kind === 'chess') {
+      // mesa de ajedrez con dos sillas enfrentadas, butacas de lectura y librerías
+      const ch = Props.chair(R.chair);
+      put(Props.chessTable(), R.ix0 + 3, R.iy0 + 2, 2, 2, { room: id });
+      const gx = (R.ix0 + 4) * TILE;
+      const gyN = (R.iy0 + 2) * TILE - 4; objects.push({ spr: ch.tall, x: gx - ch.tall.ax, y: gyN - 6 - ch.tall.ay, key: gyN - 8, kind: 'chair', room: id });
+      const gyS = (R.iy0 + 5) * TILE - 7; objects.push({ spr: ch.seat, x: gx - ch.seat.ax, y: gyS - ch.seat.ay, key: gyS - 6, kind: 'chair', room: id }); objects.push({ spr: ch.back, x: gx - ch.back.ax, y: gyS - 3 - ch.back.ay, key: gyS + 3, kind: 'chair', room: id });
+      block(R.ix0 + 3, R.iy0 + 1, 2, 1); block(R.ix0 + 3, R.iy0 + 4, 2, 1);
+      furniture.push({ type: 'chess', x: R.rx + 4, z: R.ry + 3, room: id });
+      put(Props.shelf({ w: 2, seed: 51, wood: '#5a3d28' }), R.ix0 + 0, R.iy0 + 0, 2, 1, { room: id });
+      put(Props.shelf({ w: 2, seed: 52, wood: '#5a3d28' }), R.ix0 + 6, R.iy0 + 0, 2, 1, { room: id });
+      box(R, 3, 0, 54, 'lamp', '#e6d3a6'); lights.push({ x: (R.ix0 + 4) * TILE, y: (R.iy0 + 2.6) * TILE, r: 80, c: '#ffe2b0', a: .22 });
+      box(R, 0, 3, 36, 'armchair', '#6b4a2f'); box(R, 7, 3, 36, 'armchair', '#6b4a2f');
+      plantAt(R, 0, 5, 'tall'); plantAt(R, 7, 5);
+      games.push({ id: 'chess', room: id, x: (R.ix0 + 4) * TILE, y: (R.iy0 + 3) * TILE, r: 120, label: 'Mesa de ajedrez', hint: 'Contra un rival automático o a dos' });
+    } else if (R.kind === 'race') {
+      // dos puestos de simulación (asiento, volante y pantalla) frente a una gran pantalla del circuito
+      put(Props.bigScreen(6), R.ix0 + 1, R.iy0 + 0, 6, 1, { room: id });
+      for (const [ix, col] of [[1, '#c94f3a'], [5, '#344c3d']]) {
+        put(Props.raceRig(col), R.ix0 + ix, R.iy0 + 2, 2, 2, { room: id });
+        furniture.push({ type: 'rig', x: R.rx + ix + 1, z: R.ry + 3, color: col, room: id });
+      }
+      furniture.push({ type: 'screen', x: R.rx + 4, z: R.ry + .3, w: 5.6, room: id });
+      lights.push({ x: (R.ix0 + 4) * TILE, y: (R.iy0 + 1) * TILE, r: 120, c: '#7fb8ff', a: .16 });
+      plantAt(R, 0, 5); plantAt(R, 7, 5); box(R, 7, 0, 44, 'cooler');
+      games.push({ id: 'race', room: id, x: (R.ix0 + 4) * TILE, y: (R.iy0 + 3.5) * TILE, r: 150, label: 'Simulador de carreras', hint: 'Dos puestos · un circuito' });
+    } else if (R.kind === 'hall') {
+      // vestíbulo de la planta 1: llegada por la escalera, sofás y barra
+      put(Props.stairs('down'), R.ix0 + 1, R.iy0 + 1, 2, 2, { room: id, noBlock: true, bias: -70 });
+      stairs.push({ id: 'up-top', level: 1, tx: R.ix0 + 1, ty: R.iy0 + 1, w: 2, h: 2, to: 'down-bottom', arrive: { x: (R.ix0 + 4) * TILE, y: (R.iy0 + 2.5) * TILE, dir: 'E' } });
+      furniture.push({ type: 'stairs', dir: 'down', x: R.rx + 2, z: R.ry + 2, room: id });
+      put(Props.box(3, 40, 'counter'), R.ix0 + 11, R.iy0 + 0, 3, 1, { room: id });
+      box(R, 14, 0, 40, 'coffee'); box(R, 15, 0, 58, 'fridge', '#c9a03a');
+      put(Props.shelf({ w: 2, seed: 61 }), R.ix0 + 19, R.iy0 + 0, 2, 1, { room: id });
+      plantAt(R, 0, 5, 'tall'); plantAt(R, 25, 0, 'tall'); plantAt(R, 22, 0); plantAt(R, 9, 0);
+      box(R, 17, 0, 54, 'lamp', '#e6d3a6'); lights.push({ x: (R.ix0 + 17.5) * TILE, y: (R.iy0 + .3) * TILE, r: 80, c: '#ffd9a0', a: .2 });
+      for (const ix of [9, 17]) {
+        put(Props.table({ w: 1, h: 1, top: '#8d6a4a', items: 1 }), R.ix0 + ix + 1, R.iy0 + 4, 1, 1, { room: id });
+        furniture.push({ type: 'table', x: R.rx + ix + 1.5, z: R.ry + 4.55, w: .85, d: .7, room: id });
+        put(Props.sofa('#5a6e5d', 3, 'S'), R.ix0 + ix, R.iy0 + 3, 3, 1, { room: id });
+        furniture.push({ type: 'sofa', x: R.rx + ix + 1.5, z: R.ry + 3.5, w: 2.75, room: id });
+      }
     } else if (R.kind === 'recep') {
       put(Props.reception(), R.ix0 + 2, R.iy0 + 1, 4, 1, { room: id });
       box(R, 7, 3, 36, 'armchair', BR.forest);
       plantAt(R, 0, 0, 'tall'); plantAt(R, 7, 0, 'tall');
     }
   }
+  // los agentes no pisan las escaleras ni suben a la sala de juegos
+  for (const st of stairs) for (let j = st.ty; j < st.ty + st.h; j++) for (let i = st.tx; i < st.tx + st.w; i++) noAgent[idx(i, j)] = 1;
   /* asientos de espera: se crean al final, cuando ya están bloqueados todos los muebles */
   {
     const R = rooms.MEET;
@@ -204,11 +263,13 @@ const World = (() => {
     const x = M + ZW + c * (ZW + GAP), y = TOP + ZH + r * (ZH + GAP);
     put(Props.plant(r % 2 ? 'small' : 'tall', '#3d3028'), x, y, 1, 1, {});
   }
+  for (let c = 0; c < 2; c++) put(Props.plant(c ? 'small' : 'tall', '#3d3028'), UPX + M + ZW + c * (ZW + GAP), TOP + ZH, 1, 1, {});
   for (const tx of [entX - 2, entX + 3]) { put(Props.box(1, 40, 'torch'), tx, yBottomWall + 1, 1, 1, {}); lights.push({ x: tx * TILE + 16, y: (yBottomWall + 1) * TILE + 2, r: 70, c: '#ffb15a', a: .32, flicker: true }); }
 
   objects.sort((a, b) => a.key - b.key);
 
   /* ---------- muro norte: ventanas, tableros y el logotipo en el centro ---------- */
+  const NORTH_UP = [['window', UPX + 2.4, {}], ['poster', UPX + 6.6, { accent: '#c94f3a' }], ['clock', UPX + 9.4, {}], ['window', UPX + 19.6, {}], ['board', UPX + 23.4, { t: 'mood', accent: '#c94f3a' }], ['window', UPX + 28.2, {}]];
   const NORTH = [['window', 2.4, {}], ['board', 5.4, { t: 'strategy', accent: '#9fb8cc' }], ['clock', 8.4, {}], ['shelfWall', 9.6, {}], ['window', 19.6, {}], ['board', 22.4, { t: 'mood', accent: '#efc3a4' }], ['poster', 26.4, { accent: '#c2673f' }], ['window', 28.2, {}]];
 
   /* ---------- capa estática ---------- */
@@ -229,10 +290,9 @@ const World = (() => {
       else if (t === T.FLOOR) { const R = ROOMS[rid]; x.drawImage(FloorArt.get(R.floor[0], R.floor[1], i, j), px, py); }
       else if (t === T.CAP) x.drawImage(WallArt.cap(Math.floor(hash2(i, j, 3) * 3)), px, py);
     }
-    // muro norte continuo
-    WallArt.face(x, TILE, TILE, W - 2, '#5a4636', BR.sand, 7);
-    x.fillStyle = 'rgba(20,12,8,.22)'; x.fillRect(TILE, 3 * TILE, (W - 2) * TILE, 6);
-    for (const [kind, col, o] of NORTH) {
+    // muro norte continuo de cada planta
+    for (const F of floors) { WallArt.face(x, (F.x0 + 1) * TILE, TILE, W0 - 2, '#5a4636', BR.sand, 7); x.fillStyle = 'rgba(20,12,8,.22)'; x.fillRect((F.x0 + 1) * TILE, 3 * TILE, (W0 - 2) * TILE, 6); }
+    for (const [kind, col, o] of NORTH.concat(NORTH_UP)) {
       const dy = kind === 'window' ? 9 : kind === 'clock' ? 12 : kind === 'board' ? 12 : kind === 'shelfWall' ? 16 : 13;
       const px = col * TILE, py = TILE + dy;
       const opt = Object.assign({ accent: BR.sand }, o);
@@ -259,13 +319,16 @@ const World = (() => {
     // mamparas de los despachos (con hueco de puerta)
     for (const w of walls) { x.fillStyle = '#3d3028'; x.fillRect(Math.min(w.x0, w.x1) * TILE - 2, Math.min(w.z0, w.z1) * TILE - 2, Math.abs(w.x1 - w.x0) * TILE + 4, Math.abs(w.z1 - w.z0) * TILE + 4); x.fillStyle = 'rgba(220,235,230,.55)'; x.fillRect(Math.min(w.x0, w.x1) * TILE - 1, Math.min(w.z0, w.z1) * TILE - 1, Math.abs(w.x1 - w.x0) * TILE + 2, Math.abs(w.z1 - w.z0) * TILE + 2); }
     rug(rooms.RECEP, 1, 3, 6, 3, BR.forest, BR.beige);
-    if (rooms.POKER) for (const ix of [1, 10, 21]) rug(rooms.POKER, ix, 1, ix === 10 ? 8 : 6, 5, '#6e2f32', '#c9a96a');
+    rug(rooms.POKER, 0, 1, 8, 5, '#6e2f32', '#c9a96a'); rug(rooms.CHESS, 1, 1, 6, 5, '#4f3b2d', '#efe5d5'); rug(rooms.HALL, 8, 2, 13, 4, '#8a5a3c', '#c9a96a');
     // logotipo en el centro del muro norte, sobre el núcleo
     const rx = brandX * TILE, ry = TILE + 18;
     const pb = logoImg ? BR.beige : BR.forest;
     g.r(rx - 76, ry - 2, 152, 38, '#2a211b'); g.r(rx - 74, ry, 148, 34, pb); g.r(rx - 74, ry, 148, 1, shade(pb, .2)); g.r(rx - 74, ry + 33, 148, 1, shade(pb, -.2));
     if (logoImg) { try { const s = Math.min(136 / logoImg.width, 28 / logoImg.height); x.imageSmoothingEnabled = true; x.drawImage(logoImg, rx - logoImg.width * s / 2, ry + 17 - logoImg.height * s / 2, logoImg.width * s, logoImg.height * s); x.imageSmoothingEnabled = false; } catch (e) { } }
     else { x.save(); x.fillStyle = BR.beige; x.font = '700 13px "Pixelify Sans","Courier New",monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('THE CAVE', rx, ry + 17); x.restore(); }
+    // rótulo de la sala de juegos en el muro norte de la planta 1
+    { const sx = (UPX + 16.5) * TILE, sy = TILE + 18; g.r(sx - 86, sy - 2, 172, 38, '#2a211b'); g.r(sx - 84, sy, 168, 34, '#3d3028'); g.r(sx - 84, sy, 168, 1, '#6b5444');
+      x.save(); x.fillStyle = '#f1d9a0'; x.font = '700 12px "Pixelify Sans","Courier New",monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PLANTA 1 · SALA DE JUEGOS', sx, sy + 17); x.restore(); }
     // umbral de la entrada
     g.r(entX * TILE + 2, yBottomWall * TILE + 10, 60, 12, shade(BR.sand, -.35)); g.r(entX * TILE + 4, yBottomWall * TILE + 12, 56, 8, shade(BR.sand, -.1));
     return c;
@@ -273,10 +336,11 @@ const World = (() => {
 
   /* ---------- rutas (A* en rejilla, 4 direcciones) ---------- */
   const walk = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !blocked[idx(x, y)];
+  const walkAgent = (x, y) => walk(x, y) && !noAgent[idx(x, y)];
   function findPath(sx, sy, ex, ey) {
     sx |= 0; sy |= 0; ex |= 0; ey |= 0;
     if (sx === ex && sy === ey) return [];
-    if (!walk(ex, ey)) return null;
+    if (!walkAgent(ex, ey)) return null;
     const N = W * H, g = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
     const heap = [];
     const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
@@ -288,7 +352,7 @@ const World = (() => {
       const cx = cur % W, cy = (cur / W) | 0;
       if (cx === ex && cy === ey) { const out = []; let k = cur; while (k !== s) { out.push({ x: k % W, y: (k / W) | 0 }); k = from[k]; } return out.reverse(); }
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = cx + dx, ny = cy + dy; if (!walk(nx, ny)) continue;
+        const nx = cx + dx, ny = cy + dy; if (!walkAgent(nx, ny)) continue;
         const ni = idx(nx, ny); if (closed[ni]) continue;
         const ng = g[cur] + 1; if (ng < g[ni]) { g[ni] = ng; from[ni] = cur; push(ng + Math.abs(nx - ex) + Math.abs(ny - ey), ni); }
       }
@@ -296,8 +360,8 @@ const World = (() => {
     return null;
   }
   function nearestFree(tx, ty) {
-    if (walk(tx, ty)) return { x: tx, y: ty };
-    for (let r = 1; r < 6; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (walk(tx + i, ty + j)) return { x: tx + i, y: ty + j };
+    if (walkAgent(tx, ty)) return { x: tx, y: ty };
+    for (let r = 1; r < 6; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (walkAgent(tx + i, ty + j)) return { x: tx + i, y: ty + j };
     return null;
   }
   function roomOf(px, py) { const i = Math.floor(px / TILE), j = Math.floor(py / TILE); if (i < 0 || j < 0 || i >= W || j >= H) return null; const r = roomAt[idx(i, j)]; return rooms[r] ? r : null; }
@@ -309,5 +373,10 @@ const World = (() => {
   }
   const brandX = rooms.DIR.rx + 13;                      // rótulo de La Cueva, sobre el escritorio de Daniel
   const spawn = { x: (rooms.RECEP.ix0 + 4) * TILE, y: (rooms.RECEP.iy0 + 5) * TILE + 20 };
-  return { W, H, T, tt, blocked, rooms, objects, stations, spare, pois, walls, furniture, brandX, TOP, ZH, GAP, ROWS, lights, clocks, buildStatic, findPath, walk, nearestFree, roomOf, assignSpare, spawn, phaseNow, setLogo, idx };
+  /* planta de una posición en píxeles del mundo (0 = planta baja, 1 = sala de juegos) */
+  function floorAt(px) { return px >= UPX * TILE ? 1 : 0; }
+  /* escalera bajo una posición en píxeles, si la hay */
+  function stairAt(px, py) { const i = Math.floor(px / TILE), j = Math.floor(py / TILE); return stairs.find(s => i >= s.tx && i < s.tx + s.w && j >= s.ty && j < s.ty + s.h) || null; }
+  const stairById = id => stairs.find(s => s.id === id) || null;
+  return { W, H, W0, H0, UPX, T, tt, blocked, rooms, objects, stations, spare, pois, walls, furniture, floors, stairs, games, brandX, TOP, ZH, GAP, ROWS, lights, clocks, buildStatic, findPath, walk, nearestFree, roomOf, assignSpare, spawn, phaseNow, setLogo, idx, floorAt, stairAt, stairById };
 })();
